@@ -3,18 +3,22 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
-import { Model, SERVICES } from "../site/model.js";
+import { floodMap, Model, SERVICES } from "../site/model.js";
 
 const file = (path) => readFileSync(new URL(path, import.meta.url));
-const area = JSON.parse(file("../site/data/area.json"));
+const area = JSON.parse(file("../site/data/flood/area.json"));
 const started = performance.now();
-const model = await Model.load(new Uint8Array(gunzipSync(file("../site/data/roads.gz"))), file("../site/gravel.wasm"), area);
+const model = (await Model.start(file("../site/gravel.wasm"))).use({
+  map: floodMap(new Uint8Array(gunzipSync(file("../site/data/flood/roads.gz")))),
+  people: area.people.map(([lat, lon, count, county, at]) => ({ lat, lon, count, county, at })),
+  places: Object.fromEntries(SERVICES.map((k) => [k, area.services[k].places.map(([name, lat, lon, at]) => ({ name, lat, lon, at }))])),
+});
 console.log(`# loaded in ${Math.round(performance.now() - started)} ms`);
 const truth = readdirSync(new URL(".", import.meta.url)).filter((f) => /^answers-.*json$/.test(f))
   .flatMap((f) => JSON.parse(file(f)).scenes);
 assert.equal(truth.length, 8);
 
-for (const { scene, minutes, nearest, stuck, trips } of truth) {
+for (const { scene, minutes, nearest, joined, trips } of truth) {
   test(JSON.stringify({ ...scene, hand: scene.hand?.length }), () => {
     model.close(scene);
     let worst = 0, compared = 0;
@@ -40,7 +44,7 @@ for (const { scene, minutes, nearest, stuck, trips } of truth) {
       assert.equal(model.places[service][got.place].name, nearest[service][i], `nearest ${service} to place ${i}`);
       compared++;
     }
-    Object.keys(stuck).sort().forEach((code, i) => assert.equal(model.countyOut(i + 1).stuck, stuck[code], `county ${code}`));
+    assert.deepEqual(model.community(), joined, "the community");
     console.log(`# ${compared} times, largest difference ${(worst * 60).toFixed(2)} seconds`);
     assert.ok(worst < 1 / 60, `off by ${worst} minutes`);
   });

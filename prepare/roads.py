@@ -5,7 +5,6 @@ flooding, so every travel time and every flood closure stays exactly as Gravel h
 
     python roads.py WORK_FOLDER ROADS.osm.pbf FLOOD_FOLDER
 """
-import json
 import pickle
 import sys
 import time
@@ -15,7 +14,7 @@ import numpy as np
 
 import western_nc as wnc  # from Gravel's examples folder
 from gravel import FailureSampler
-from gravel.services._network import RoadSnapper, road_arrays, road_ids, usable_edges
+from gravel.services._network import road_arrays, road_ids, usable_edges
 
 work = Path(sys.argv[1])
 start = time.time()
@@ -114,14 +113,3 @@ pickle.dump(dict(chains=chains, one=one, W=W, road=road[one], kind=kind, name=na
                  keep=keep, oneway=oneway, u=u, v=v, twins=twins, road_total=int(road.max()) + 1),
             open(work / "segments.pkl", "wb"))
 say("saved")
-places = pickle.load(open(work / "places.pkl", "rb"))
-snapper = RoadSnapper(graph)
-hospitals, people, others = places
-from gravel.services import combine
-spots = {}
-for what, table in dict(hospital=hospitals.table, people=people.table,
-                        **{k: f.table for k, f in others.items()}).items():
-    found = snapper.attach(table["lat"], table["lon"], 2000.0 if what == "people" else 500.0)
-    spots[what] = (found.edge, found.along, found.distance_m)
-    say(what, len(table), "attached", int(found.ok.sum()))
-pickle.dump(spots, open(work / "spots.pkl", "wb"))

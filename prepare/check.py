@@ -1,7 +1,7 @@
 """Ask Gravel, on the full road map, the questions the tests ask the page.
 
-Writes for several sets of closed roads, the minutes from every Census
-point to each service, and trips between random junctions.
+Writes, for several sets of closed roads, the minutes from every Census point to each service, who
+is still joined to the community, and trips between random junctions.
 
     python check.py WORK_FOLDER ROADS.osm.pbf FLOOD_FOLDER SEED RUN ANSWERS.json [PART PARTS]
 
@@ -14,7 +14,6 @@ import warnings
 from pathlib import Path
 
 import numpy as np
-import shapely
 
 import gravel
 import western_nc as wnc
@@ -29,8 +28,8 @@ flood = dict(zip(("open", "all"), wnc.flood_chances(graph, tags, sys.argv[3])))
 twins = np.asarray(FailureSampler(graph, np.zeros(graph.edge_count), pair_directions=True).twins, np.int64)
 road = road_ids(graph, twins)
 packed = pickle.load(open(work / "packed.pkl", "rb"))
-hospitals, people, others = pickle.load(open(work / "places.pkl", "rb"))
-everything = services.combine(hospitals, *others.values())
+places, people = pickle.load(open(work / "places.pkl", "rb"))
+everything = services.combine(*places.values())
 
 
 def lottery(count, seed):
@@ -67,44 +66,31 @@ hand = np.flatnonzero(np.isin(packed["roads"], road[wanted]))
 scenes.append(dict(cause="flood", bridges="open", level=1, hand=hand.tolist()))
 masks.append(masks[1] | np.isin(road, packed["roads"][hand]))
 
-lines = json.load(open(work / "lines.json"))["counties"]
-county = {f["properties"]["GEOID"]: shapely.geometry.shape(f["geometry"]) for f in lines}
-coords = np.asarray(graph.node_coordinates(), float)
-points = shapely.points(coords[:, ::-1])
-usable = np.zeros(graph.node_count, bool)
-usable[packed["nodes"]] = True  # junctions the page has
-spot_edge, spot_along, _ = pickle.load(open(work / "spots.pkl", "rb"))["people"]
+def community(mask, placed, tries=12):
+    """Who is in the biggest group of people that open roads still join, there and back.
 
-
-codes = sorted(county)
-outside = []
-for code in codes:
-    shapely.prepare(county[code])
-    outside.append(np.flatnonzero(usable & ~shapely.contains(county[code], points)))
-
-
-def stuck(mask):
-    """People in each county with no open route to any junction outside it.
-
-    Roads are followed backward from one extra node per county, joined to every junction outside it.
-    """
-    first, w = graph.node_count, np.where(mask, np.inf, weight)
-    extra = np.repeat(np.arange(first, first + len(codes)), [len(o) for o in outside])
-    back = gravel.Graph.from_coo(first + len(codes), np.r_[target, extra].astype(np.uint32),
-                                 np.r_[source, np.concatenate(outside)].astype(np.uint32),
-                                 np.r_[w, np.zeros(len(extra))])
-    totals = {}
-    for k, code in enumerate(codes):
-        out = np.asarray(gravel.dijkstra(back, first + k).distances) < 1e12
-        totals[code] = 0
-        for row, e, f in zip(people.table.itertuples(), spot_edge.tolist(), spot_along.tolist()):
-            if str(row.id)[:5] != code or e < 0:
-                continue
-            a, b = source[e], target[e]
-            free = (out[a] if f <= 0 else out[b] if f >= 1 else
-                    not mask[e] and (out[b] or (twins[e] >= 0 and out[a])))
-            totals[code] += 0 if free else int(row.population)
-    return totals
+    Stands in one spot after another, until the people left couldn't make a bigger group. `placed`
+    marks the people who are near a road at all."""
+    table = people.table
+    count = table["population"].to_numpy()
+    left, best = placed.copy(), np.zeros(len(table), bool)
+    while count[left].sum() > count[best].sum():
+        picks = table[left].nlargest(tries, "population")
+        spots = [dict(id=f"{way}{k}", service=f"{way}{k}", name="here", lat=p.lat, lon=p.lon)
+                 for way in ("out", "back") for k, p in enumerate(picks.itertuples())]
+        result = services.access(
+            graph, services.Facilities.from_records(spots, source="check", date="2026-12-31"), people,
+            direction={s["service"]: "from" if s["service"].startswith("out") else "to" for s in spots},
+            max_facility_snap_m=2000, **(dict(closed=mask) if mask.any() else {}))
+        there = {k: t["minutes_after" if mask.any() else "minutes_before"].notna().to_numpy()
+                 for k, t in result.to_frame().groupby("service", sort=False)}
+        for k in range(len(picks)):
+            group = there[f"out{k}"] & there[f"back{k}"]
+            left &= ~group
+            if count[group].sum() > count[best].sum():
+                best = group
+        left[picks.index] = False
+    return best.tolist()
 
 
 rng = np.random.default_rng(5)
@@ -114,23 +100,23 @@ out = []
 for scene, mask in list(zip(scenes, masks, strict=True))[part::parts]:
     shut = mask.any()
     result = services.access(graph, everything, people, **(dict(closed=mask) if shut else {}))
-    table = result.to_frame().replace({"service": {"emergency_department": "hospital"}})
+    table = result.to_frame().replace({"service": {"emergency_department": "emergency"}})
     minutes = {s: [None if np.isnan(v) else round(float(v), 4) for v in t["minutes_after" if shut else "minutes_before"]]
                for s, t in table.groupby("service", sort=False)}
+    placed = next(iter(result.to_frame().groupby("service", sort=False)))[1]["minutes_before"].notna().to_numpy()
     # The nearest place with these roads closed. The table only names the nearest on a normal day.
     names = everything.table["name"].to_numpy(object)
-    index = {s.replace("emergency_department", "hospital"): v for s, v in
+    index = {s.replace("emergency_department", "emergency"): v for s, v in
              (result._nearest_after if shut else result._nearest_before).items()}
     nearest = {s: [None if m is None else str(names[k]) for m, k in zip(minutes[s], np.ravel(index[s]).tolist(), strict=True)]
                for s in minutes}
-    left = stuck(mask)
     w = np.where(mask, np.inf, weight)
     open_roads = gravel.Graph.from_coo(graph.node_count, source.astype(np.uint32), target.astype(np.uint32), w)
     trips = []
     for a, b in zip(starts.tolist(), ends.tolist()):
         time = np.asarray(gravel.dijkstra(open_roads, int(packed["nodes"][a])).distances)[packed["nodes"][b]]
         trips.append([a, b, round(float(time), 3) if np.isfinite(time) and time < 1e12 else None])
-    out.append(dict(scene=scene, closed=int(mask.sum()), minutes=minutes, nearest=nearest, stuck=left, trips=trips))
+    out.append(dict(scene=scene, closed=int(mask.sum()), minutes=minutes, nearest=nearest, joined=community(mask, placed), trips=trips))
     print(str(scene)[:80], int(mask.sum()), {k: sum(v is None for v in m) for k, m in minutes.items()},
           sum(t[2] is None for t in trips), flush=True)
 json.dump(dict(gravel=gravel.__version__, scenes=out), open(sys.argv[6], "w"), separators=(",", ":"))
