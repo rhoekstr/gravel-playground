@@ -142,7 +142,9 @@ function snap(pin) {
 /* Answers */
 let running = false, again = false, fresh = false;
 async function update({ frame: refit = false } = {}) {
-  showControls(); writeAddress(); python();
+  showControls();
+  if (!counties.length && state.tab !== "flood") return fail();  // the flood has its own map
+  writeAddress(); python();
   fresh ||= refit;
   if (state.tab === "flood") return showFlood();
   if (running) { again = true; return; }
@@ -342,11 +344,14 @@ function tellFlood(step) {
   const r = step[state.lost], all = number(r.people), need = state.lost;
   const lose = need === "community" ? `${number(r.cut)} of ${all} people are cut off from the rest of the community`
     : COMES[need] ? `${COMES[need]} can't reach ${number(r.cut)} of ${all} people by road` : `${number(r.cut)} of ${all} people can't reach ${CAN[need]} by road`;
-  if (film.at === 0) say("Before the flood, every road is open.", "Start the flood and watch who gets cut off across eight counties of western North Carolina.");
+  const near = need !== "community" && film.steps[0][need].near;  // people within 30 minutes on a normal day
+  if (film.at === 0) say(near ? `On a normal day, ${percent(near, r.people)} of people in western North Carolina are within 30 minutes of ${CAN[need]}.` : "On a normal day, every road is open.",
+    "Start the flood and watch who gets cut off across eight counties.");
   else {
     const usual = state.level === 100 && film.at === 1 && flood.average[need];
     say(`${film.at < 1 ? "At this point in the flood" : "In this simulated flood"}, ${lose}. That's ${percent(r.cut, r.people)}.`,
-      usual ? `Across 200 simulated floods, the average is ${Math.round(100 * usual[state.bridges ? 1 : 0])}%.` : "");
+      [usual && `Across 200 simulated floods, the average is ${Math.round(100 * usual[state.bridges ? 1 : 0])}%.`,
+        near && `On a normal day, ${percent(near, r.people)} are within 30 minutes.`].filter(Boolean).join(" "));
   }
   table("People cut off in the eight counties.", ["", "Before", "Now"], NEEDS.map((k) => [TITLE[k], "0", `${number(step[k].cut)} (${percent(step[k].cut, step[k].people)})`]));
 }
@@ -591,10 +596,10 @@ $("whole").onclick = () => { if (map.map) { if (state.tab === "flood") map.whole
 
 /* Start */
 try {
-  ({ counties } = await ask("start"));
+  try { ({ counties } = await ask("start")); } catch (error) { console.error(error); }
   readAddress();
   state.place = { name: "Sylva, NC", lat: 35.3738, lon: -83.2204 }; $("place").value = state.place.name;
-  const named = () => { const c = countyOf(state.county); $("county").value = `${c[1]}, ${c[2]}`; };
+  const named = () => { const c = countyOf(state.county); $("county").value = c ? `${c[1]}, ${c[2]}` : ""; };
   named(); ready = true;
   addEventListener("hashchange", () => { readAddress(); named(); update({ frame: true }); });
   await update({ frame: true });
