@@ -405,7 +405,7 @@ $("play").onclick = () => {
   say(`The water is rising.`, "The bars show who gets cut off.");
   const tick = (now) => {
     if (mine !== film || !mine.playing || state.tab !== "flood") { mine.playing = false; return; }
-    const next = still.matches ? 1 : Math.min(1, mine.at + Math.min(250, now - last) / LONG);
+    const next = still.matches ? 1 : Math.min(1, mine.at + Math.max(0, Math.min(250, now - last)) / LONG);  // a frame can be stamped before the click
     last = now;
     if (Math.floor(next * STEPS) < mine.steps.length) mine.at = next;  // otherwise wait for the next step
     if (mine.at === 1) mine.playing = false;
