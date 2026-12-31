@@ -73,11 +73,18 @@ function showControls() {
   $("level").value = state.level; $("level-text").textContent = `${state.level}%`;
   $("level").setAttribute("aria-valuetext", `${state.level} percent of a full flood`);
   $("bridges").checked = state.bridges;
+  $("share").setAttribute("aria-valuetext", `${state.share} percent of roads`);
   $("share").value = state.share; $("share-text").textContent = `${state.share}%`;
   $("service").value = state.service; $("county").value = state.county;
   for (const key of ["place", "from", "to"]) $(key).value = state[key]?.town ?? "";
   $("undo").hidden = !state.hand.length;
-  $("undo").textContent = state.hand.length === 1 ? "Reopen it" : `Reopen all ${number(state.hand.length)}`;
+  $("undo").textContent = closedByHand() === 1 ? "Reopen it" : "Reopen all";
+}
+
+/** Roads closed by hand, the way people count them: by name. The map cuts one road into many stretches. */
+function closedByHand() {
+  const names = new Set(state.hand.map((r) => map.map.names[map.map.name[r]] || r));
+  return names.size;
 }
 
 const scene = () => ({ cause: state.cause, level: state.level / 100, bridges: state.bridges ? "all" : "open",
@@ -86,7 +93,7 @@ const question = () => ({ ask: state.ask, service: state.service, county: state.
   place: state.place?.spot, from: state.from?.spot, to: state.to?.spot });
 
 function cause() {
-  const mine = state.hand.length ? `${number(state.hand.length)} ${state.hand.length === 1 ? "road" : "roads"} you closed` : "";
+  const count = closedByHand(), mine = count === 1 ? "road you closed" : count ? `${number(count)} roads you closed` : "";
   const plus = mine ? `, with the ${mine}` : "";
   if (state.cause === "flood" && state.level) return `In this simulated flood${plus}`;
   if (state.cause === "random" && state.share) return `With ${state.share}% of roads failing at random${mine ? `, and the ${mine}` : ""}`;
@@ -273,7 +280,7 @@ $("hand").onclick = () => {
   if (on) listRoads();
   $("toast").textContent = on ? "Tap a road to close it, or tap it again to reopen it. Zoom in for small roads." : "";
 };
-$("undo").onclick = () => { set({ hand: [] }); $("hand").focus(); };
+$("undo").onclick = () => { toast("Reopened."); set({ hand: [] }); $("hand").focus(); };
 const roadName = (r) => map.map.names[map.map.name[r]] || "an unnamed road";
 function listRoads() {
   const seen = new Set(), { kind, road, name, names, first, x, y } = map.map, [west, south, east, north] = map.bounds();
@@ -291,7 +298,7 @@ $("road-name").onchange = () => {
     if (x[first[i]] >= west && x[first[i]] <= east && y[first[i]] >= south && y[first[i]] <= north && names[name[road[i]]].toLowerCase() === wanted) found.add(road[i]);
   });
   if (!found.size) return toast(`No road called ${$("road-name").value} is in view.`);
-  toast(`Closed ${$("road-name").value} in this view.`); $("road-name").value = "";
+  toast(`Closed every ${$("road-name").value} in view: ${number(found.size)} ${found.size === 1 ? "stretch" : "stretches"} of road.`); $("road-name").value = "";
   set({ hand: [...new Set([...state.hand, ...found])] });
 };
 

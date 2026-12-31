@@ -60,6 +60,13 @@ for share, draw in ((0.02, 1), (0.1, 7)):
     scenes.append(dict(cause="random", share=share, seed=draw))
     masks.append(random_closures(share, draw))
 
+# Roads someone closed by hand, on top of a flood. The page knows them by their place in packed["roads"].
+names = np.asarray(tags.get("name"))
+wanted = np.isin(names, ["Great Smoky Mountains Expressway", "Main Street"])
+hand = np.flatnonzero(np.isin(packed["roads"], road[wanted]))
+scenes.append(dict(cause="flood", bridges="open", level=1, hand=hand.tolist()))
+masks.append(masks[1] | np.isin(road, packed["roads"][hand]))
+
 lines = json.load(open(work / "lines.json"))["counties"]
 county = {f["properties"]["GEOID"]: shapely.geometry.shape(f["geometry"]) for f in lines}
 coords = np.asarray(graph.node_coordinates(), float)
@@ -124,6 +131,6 @@ for scene, mask in list(zip(scenes, masks, strict=True))[part::parts]:
         time = np.asarray(gravel.dijkstra(open_roads, int(packed["nodes"][a])).distances)[packed["nodes"][b]]
         trips.append([a, b, round(float(time), 3) if np.isfinite(time) and time < 1e12 else None])
     out.append(dict(scene=scene, closed=int(mask.sum()), minutes=minutes, nearest=nearest, stuck=left, trips=trips))
-    print(scene, int(mask.sum()), {k: sum(v is None for v in m) for k, m in minutes.items()},
+    print(str(scene)[:80], int(mask.sum()), {k: sum(v is None for v in m) for k, m in minutes.items()},
           sum(t[2] is None for t in trips), flush=True)
 json.dump(dict(gravel=gravel.__version__, scenes=out), open(sys.argv[6], "w"), separators=(",", ":"))

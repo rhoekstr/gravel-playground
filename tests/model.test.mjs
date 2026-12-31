@@ -12,10 +12,10 @@ const model = await Model.load(new Uint8Array(gunzipSync(file("../site/data/road
 console.log(`# loaded in ${Math.round(performance.now() - started)} ms`);
 const truth = readdirSync(new URL(".", import.meta.url)).filter((f) => /^answers-.*json$/.test(f))
   .flatMap((f) => JSON.parse(file(f)).scenes);
-assert.equal(truth.length, 7);
+assert.equal(truth.length, 8);
 
 for (const { scene, minutes, nearest, stuck, trips } of truth) {
-  test(JSON.stringify(scene), () => {
+  test(JSON.stringify({ ...scene, hand: scene.hand?.length }), () => {
     model.close(scene);
     let worst = 0, compared = 0;
     for (const service of SERVICES) {
