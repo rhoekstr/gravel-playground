@@ -3,6 +3,9 @@ node_modules
 __pycache__
 work/
 
+# The national road map: npm run data
+site/data/us
+
 # Notes for our own coding agents. CONTRIBUTING.md has what everyone needs
 CLAUDE.md
 CLAUDE.local.md

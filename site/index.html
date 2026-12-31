@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Gravel playground: who gets cut off when roads close?</title>
-<meta name="description" content="Flood the roads of western North Carolina, or close them yourself, and see who can still reach a hospital, a fire station or a school. Free, and it all runs in your browser.">
+<meta name="description" content="Pick any place or county in the U.S., close some roads, and see who can still reach an emergency room, a fire station or a school. Or flood western North Carolina. Free, in your browser.">
 <link rel="canonical" href="https://gravel.awrylabs.com/">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <meta name="theme-color" content="#071a2c">
@@ -13,11 +13,11 @@
 <meta property="og:site_name" content="Gravel playground">
 <meta property="og:url" content="https://gravel.awrylabs.com/">
 <meta property="og:title" content="Who gets cut off when roads close?">
-<meta property="og:description" content="Flood the roads of western North Carolina, or close them yourself, and see who can still reach a hospital, a fire station or a school.">
+<meta property="og:description" content="Pick any place or county in the U.S., close some roads, and see who can still reach an emergency room, a fire station or a school.">
 <meta property="og:image" content="https://gravel.awrylabs.com/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A map of western North Carolina with closed roads in orange and the places cut off from a hospital marked with yellow crosses.">
+<meta property="og:image:alt" content="A flood map of western North Carolina with closed roads in orange, and bars showing how many people are cut off from emergency rooms, fire stations, police, schools and each other.">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
@@ -25,7 +25,7 @@
   "@type": "WebApplication",
   "name": "Gravel playground",
   "url": "https://gravel.awrylabs.com/",
-  "description": "Close roads in western North Carolina and see who can still reach a hospital, a fire station or a school.",
+  "description": "Close roads anywhere in the U.S. and see who can still reach an emergency room, a fire station or a school.",
   "applicationCategory": "EducationalApplication",
   "operatingSystem": "Any (web browser)",
   "isAccessibleForFree": true,
@@ -41,32 +41,62 @@
   <a class="home" href="https://awrylabs.com/"><em>awry</em><strong>Labs</strong></a>
   <div>
     <h1>Gravel playground</h1>
-    <p>Close roads in western North Carolina and see who gets cut off.</p>
+    <p>Close some roads and see who gets cut off.</p>
   </div>
 </header>
 
-<main>
+<main data-tab="place">
+  <div class="views" role="tablist" aria-label="What to explore">
+    <button type="button" role="tab" id="tab-place" data-tab="place" aria-controls="work">Specific place</button>
+    <button type="button" role="tab" id="tab-county" data-tab="county" aria-controls="work">County</button>
+    <button type="button" role="tab" id="tab-flood" data-tab="flood" aria-controls="work">Flood</button>
+  </div>
+
+  <div id="work" role="tabpanel" aria-labelledby="tab-place">
   <form id="choices" autocomplete="off">
-    <fieldset>
-      <legend>1. What closes?</legend>
-      <div class="tabs" role="radiogroup" aria-label="What closes?">
-        <label><input type="radio" name="cause" value="flood" checked><span>A flood</span></label>
-        <label><input type="radio" name="cause" value="random"><span>Random roads</span></label>
-        <label><input type="radio" name="cause" value="nothing"><span>Nothing</span></label>
+    <fieldset data-for="place">
+      <legend>1. Where?</legend>
+      <div class="search">
+        <label for="place">Town or ZIP code, anywhere in the U.S.</label>
+        <input id="place" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="place-list" spellcheck="false">
+        <ul id="place-list" role="listbox" aria-label="Matches" hidden></ul>
       </div>
-      <div data-cause="flood">
-        <label class="slide"><span>How bad is it? <output id="level-text"></output></span>
-          <input type="range" id="level" aria-label="How bad is it?" min="0" max="100" step="5" value="100"></label>
-        <label class="check"><input type="checkbox" id="bridges"> Bridges flood too</label>
-        <p class="hint">100% is the worst case: every mapped flood zone floods at once, and most roads inside one close.</p>
+      <p class="hint" id="pin-at"></p>
+    </fieldset>
+
+    <fieldset data-for="county">
+      <legend>1. Which county?</legend>
+      <div class="search">
+        <label for="county">County, anywhere in the U.S.</label>
+        <input id="county" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="county-list" spellcheck="false">
+        <ul id="county-list" role="listbox" aria-label="Matches" hidden></ul>
       </div>
-      <div data-cause="random" hidden>
-        <label class="slide"><span>Roads that fail <output id="share-text"></output></span>
-          <input type="range" id="share" aria-label="Roads that fail" min="0" max="10" step="0.5" value="2"></label>
-        <div class="row"><button type="button" id="again">Draw again</button>
-          <button type="button" id="many">Average 50 draws</button></div>
-        <p class="hint">One random example. Every stretch of road between two junctions has the same chance of failing.</p>
+    </fieldset>
+
+    <fieldset data-for="place county">
+      <legend>2. What do people need to reach?</legend>
+      <div class="tabs two" role="radiogroup" aria-label="What do people need to reach?">
+        <label><input type="radio" name="need" value="emergency" checked><span>Emergency room</span></label>
+        <label><input type="radio" name="need" value="hospital"><span>Any hospital</span></label>
+        <label><input type="radio" name="need" value="fire_station"><span>Fire station</span></label>
+        <label><input type="radio" name="need" value="police"><span>Police</span></label>
+        <label><input type="radio" name="need" value="school"><span>School</span></label>
+        <label><input type="radio" name="need" value="community"><span>The community</span></label>
+        <label class="wide"><input type="radio" name="need" value="destination"><span>A destination you pick</span></label>
       </div>
+      <div class="search" id="going" hidden>
+        <label for="target">Destination: a town or ZIP code, or tap the map</label>
+        <input id="target" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="target-list" spellcheck="false">
+        <ul id="target-list" role="listbox" aria-label="Matches" hidden></ul>
+      </div>
+    </fieldset>
+
+    <fieldset data-for="place county">
+      <legend>3. What closes?</legend>
+      <label class="slide"><span>Random roads <output id="share-text"></output></span>
+        <input type="range" id="share" aria-label="Random roads" min="0" max="20" step="1"></label>
+      <div class="row"><button type="button" id="again">Draw again</button>
+        <button type="button" id="many">Average 50 draws</button></div>
       <div class="hand">
         <button type="button" id="hand" aria-pressed="false">Close roads yourself</button>
         <button type="button" id="undo" hidden>Reopen them</button>
@@ -78,34 +108,14 @@
       </div>
     </fieldset>
 
-    <fieldset>
-      <legend>2. What do you want to know?</legend>
-      <div class="tabs four" role="radiogroup" aria-label="What do you want to know?">
-        <label><input type="radio" name="ask" value="everyone" checked><span>Everyone here</span></label>
-        <label><input type="radio" name="ask" value="place"><span>One place</span></label>
-        <label><input type="radio" name="ask" value="trip"><span>A trip</span></label>
-        <label><input type="radio" name="ask" value="county"><span>A county</span></label>
-      </div>
-      <div data-ask="everyone place">
-        <label class="pick">Which service?
-          <select id="service">
-            <option value="hospital">Hospital emergency room</option>
-            <option value="fire_station">Fire station</option>
-            <option value="school">School</option>
-          </select></label>
-      </div>
-      <div data-ask="place" hidden>
-        <label class="pick">Place <select id="place" class="towns"></select></label>
-        <p class="hint">Choose from the list or tap the map. Your choice stays in your browser.</p>
-      </div>
-      <div data-ask="trip" hidden>
-        <label class="pick">From <select id="from" class="towns"></select></label>
-        <label class="pick">To <select id="to" class="towns"></select></label>
-        <p class="hint">Choose from the lists, or tap the map to move the nearer pin. Your choices stay in your browser.</p>
-      </div>
-      <div data-ask="county" hidden>
-        <label class="pick">County <select id="county"></select></label>
-      </div>
+    <fieldset data-for="flood">
+      <legend>How bad is the flood?</legend>
+      <label class="slide"><span>Severity <output id="level-text"></output></span>
+        <input type="range" id="level" aria-label="Severity" min="10" max="100" step="10"></label>
+      <p class="hint">100% is the worst case: every mapped flood zone floods at once, and most roads inside one close.</p>
+      <label class="check"><input type="checkbox" id="bridges"> Bridges flood too</label>
+      <button type="button" id="play" class="go">Start the flood</button>
+      <p class="hint">Flood maps are large, so this one covers western North Carolina. <a href="#code">With the code</a> you can use any area.</p>
     </fieldset>
   </form>
 
@@ -122,23 +132,31 @@
     <p class="credit">Roads &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</p>
   </section>
 
+  <section id="losses" data-for="flood" aria-label="People cut off">
+    <h2>People cut off from</h2>
+    <div id="bars"></div>
+  </section>
+
   <ul id="legend" aria-label="What the map shows"></ul>
 
   <section id="numbers"><h2>The numbers</h2><div class="scroll"><table id="table"></table></div></section>
+  </div>
 
   <section class="limits">
     <h2>Where the numbers come from</h2>
     <p>This is a simulation for exploring what could happen. In an emergency, follow local officials.</p>
     <ul>
-      <li><strong>Closures:</strong> the full flood closes 90% of roads in most 100-year flood zones, 85% in a few, and 25% in 500-year zones. We chose those chances.</li>
+      <li><strong>Roads:</strong> every road between two junctions has the same chance in a random draw. The map covers the area around your pin or county, and leaves out driveways and parking lots.</li>
+      <li><strong>Floods:</strong> the worst case closes 90% of roads in most 100-year flood zones, 85% in a few, and 25% in 500-year zones. We chose those chances. The rising water is an illustration.</li>
       <li><strong>Drive times:</strong> average speed for each type of road.</li>
-      <li><strong>People:</strong> 2020 Census counts, grouped at points of about 1,200 people each.</li>
-      <li><strong>Places:</strong> hospitals, fire stations and schools listed by the U.S. Geological Survey. Emergency rooms are the hospitals with an emergency department in Medicare's records.</li>
+      <li><strong>People:</strong> 2020 Census counts, grouped at points of about 1,400 people each.</li>
+      <li><strong>Places:</strong> hospitals, fire stations, police stations and schools listed by the U.S. Geological Survey. Emergency rooms are the hospitals we could match to one with an emergency department in Medicare's records.</li>
+      <li><strong>The community:</strong> the largest group of people still joined by open roads.</li>
     </ul>
   </section>
 
-  <section class="code">
-    <h2>Do it with your own place</h2>
+  <section class="code" id="code">
+    <h2>Do it in code</h2>
     <p>This page runs the same road search as <a href="https://awrylabs.com/gravel.html">Gravel</a>, a free Python library that works on any road map.</p>
     <pre><code>pip install "gravel-fragility[datasets]"</code></pre>
     <pre><code id="python"></code></pre>
@@ -147,8 +165,8 @@
 </main>
 
 <footer>
-  <p>No accounts, no trackers, and nothing you pick leaves your browser. <a href="https://awrylabs.com/gravel/privacy/">Privacy</a></p>
-  <p>Roads &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, under the Open Database License. Flood zones from FEMA, places from the U.S. Geological Survey and Medicare, people from the 2020 Census.</p>
+  <p>No accounts and no trackers. The page downloads the road map for the area you choose, and your exact pin stays in your browser. <a href="https://awrylabs.com/gravel/privacy/">Privacy</a></p>
+  <p>Roads &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, under the Open Database License. Flood zones from FEMA, places from the U.S. Geological Survey and Medicare, people and county lines from the 2020 Census.</p>
   <p>Gravel <span id="version">5.3.1</span> &middot; <a href="https://github.com/rhoekstr/gravel-playground">Code for this page</a> (MIT) &middot; <a href="https://github.com/rhoekstr/gravel-playground/blob/main/NOTICES.md">Other licenses</a> &middot; <a href="https://awrylabs.com/">awryLabs</a></p>
 </footer>
 <noscript><p class="noscript">The map needs JavaScript. Across 200 simulated worst-case floods of western North Carolina, an average of 48% of 235,883 people can't reach a hospital emergency room by road, though 95% are within 30 minutes of one on a normal day.</p></noscript>

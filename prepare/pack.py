@@ -1,4 +1,4 @@
-"""Write the files the page loads: site/data/roads.gz and site/data/area.json.
+"""Write the files the page loads: site/data/flood/roads.gz and area.json.
 
     python pack.py WORK_FOLDER SITE_DATA_FOLDER SEED RUN
 """
@@ -172,11 +172,10 @@ def where(kind):
     return rows
 
 
-answers = {k: pickle.load(open(work / f"answers_{k}.pkl", "rb"))[0] for k in ("open", "all")}
-hospitals, people, others = pickle.load(open(work / "places.pkl", "rb"))
-KIND = dict(hospital="emergency_department")  # Gravel's name for it
+places, people = pickle.load(open(work / "places.pkl", "rb"))
+KIND = dict(emergency="emergency_department")  # Gravel's name for it
 services = {}
-for key, table in dict(hospital=hospitals, fire_station=others["fire_station"], school=others["school"]).items():
+for key, table in places.items():
     t = table.table
     runs = [pickle.load(open(work / f"answers_{k}.pkl", "rb"))[1] for k in ("open", "all")]
     average = []
@@ -189,26 +188,21 @@ for key, table in dict(hospital=hospitals, fire_station=others["fire_station"], 
 ids = sorted(shapes)
 folks = []
 for row, w in zip(people.table.itertuples(), where("people")):
-    sim = {}
-    for key in services:
-        got = []
-        for k in ("open", "all"):
-            f = answers[k]
-            hit = f[(f["id"].astype(str) == str(row.id)) & (f["service"] == KIND.get(key, key))].iloc[0]
-            got.append(None if np.isnan(hit["cut_off"]) else round(float(hit["cut_off"]), 3))
-        sim[key] = got
     folks.append([round(float(row.lat), 5), round(float(row.lon), 5), int(row.population),
-                  ids.index(str(row.id)[:5]) + 1, w, sim])
-towns = sorted([t["BASENAME"], round(float(t["INTPTLAT"]), 5), round(float(t["INTPTLON"]), 5),
-                {"37": "NC", "13": "GA", "45": "SC", "47": "TN"}[t["STATE"]]] for t in lines_file["towns"])
+                  str(row.id)[:5], w])
+W, S, E, N = BOX = [-84.4, 34.85, -82.45, 35.85]
+inside = [t for t in pickle.load(open(work / "towns.pkl", "rb"))  # from nation.py
+          if W < float(t["INTPTLON"]) < E and S < float(t["INTPTLAT"]) < N]
+towns = [[t["BASENAME"], round(float(t["INTPTLAT"]), 5), round(float(t["INTPTLON"]), 5)]
+         for t in sorted(inside, key=lambda t: -int(t["POP100"] or 0))]
 rings = []
 for g in ids:
     shape = shapely.simplify(shapes[g], 0.0005)
     parts = getattr(shape, "geoms", [shape])
     rings.append([[[round(x, 4), round(y, 4)] for x, y in p.exterior.coords] for p in parts])
 info = {f["properties"]["GEOID"]: f["properties"]["BASENAME"] for f in lines_file["counties"]}
-json.dump(dict(name="Western North Carolina", box=[-84.4, 34.85, -82.45, 35.85], seed=seed, run=run,
-               counties=[dict(name=info[g], rings=r) for g, r in zip(ids, rings)], services=services,
+json.dump(dict(name="Western North Carolina", box=BOX, seed=seed, run=run,
+               counties=[dict(id=g, name=info[g], rings=r) for g, r in zip(ids, rings)], services=services,
                people=folks, towns=towns, people_source=[str(people.source), str(people.date)]),
           open(out / "area.json", "w"), separators=(",", ":"))
 say("area.json", (out / "area.json").stat().st_size / 1e6, "MB; people", sum(f[2] for f in folks))

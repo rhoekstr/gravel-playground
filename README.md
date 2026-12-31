@@ -1,36 +1,36 @@
 # Gravel playground
 
-Close roads in western North Carolina and see who gets cut off from a hospital, a fire station or a school.
+Pick any place or county in the U.S., close some roads, and see who can still reach an emergency room, a fire station or a school.
 
 **Open it: https://gravel.awrylabs.com**
 
 By [awryLabs](https://awrylabs.com/). It shows off [Gravel](https://github.com/rhoekstr/gravel), a free Python and C++ library that works on any road map.
 
-[![The playground: a map with closed roads in orange, and the answer that 47% of people can't reach a hospital emergency room in one simulated flood](site/share.jpg)](https://gravel.awrylabs.com)
+[![The playground: a flood in western North Carolina, with closed roads in orange and bars showing how many people are cut off from each service](site/share.jpg)](https://gravel.awrylabs.com)
 
 ## What you can do
 
-Choose what closes: a flood, a random share of the roads, or roads you tap. Then ask one of four questions about the same closures.
+- **Specific place:** search for a town or ZIP code, drag the pin to the exact spot, and see whether it can still get where it needs to go, how long that takes, and by which route.
+- **County:** see how many people are cut off, and how much longer the drive is for the rest.
+- **Flood:** watch water rise across western North Carolina while bars show who loses each service.
 
-- **Everyone here:** how many people can't reach a hospital emergency room, a fire station or a school, and how much longer it takes the rest.
-- **One place:** whether a spot you pick can still get there, and by which route.
-- **A trip:** how much longer it takes to drive between two spots.
-- **A county:** how many people can't leave it by road.
+For a place or a county, choose what people need to reach: an emergency room, any hospital, a fire station, police, a school, the rest of the community, or a destination you pick. Then close a random share of the roads, close them yourself, or both.
 
-It runs in your browser. There are no accounts and no trackers, and nothing you pick leaves your device.
+It runs in your browser, with no accounts and no trackers. The page downloads the road map for the area you choose, and your exact pin stays on your device.
 
 ## Where the numbers come from
 
 It's a simulation for exploring what could happen. In an emergency, follow local officials.
 
-- **Closures:** the full flood puts every mapped flood zone under water at once. It closes 90% of roads in most 100-year zones, 85% in a few, and 25% in 500-year zones. We chose those chances.
+- **Closures:** in a random draw, every road between two junctions has the same chance. The full flood puts every mapped flood zone under water at once. It closes 90% of roads in most 100-year zones, 85% in a few, and 25% in 500-year zones. We chose those chances.
 - **Drive times:** average speed for each type of road.
-- **People:** 2020 Census counts, grouped at points of about 1,200 people each.
-- **Places:** hospitals, fire stations and schools listed by the U.S. Geological Survey, with Medicare's records showing which hospitals have an emergency department.
+- **People:** 2020 Census counts, grouped at points of about 1,400 people each.
+- **Places:** hospitals, fire stations, police stations and schools listed by the U.S. Geological Survey. Emergency rooms are the hospitals we could match to one with an emergency department in Medicare's records.
+- **The community:** the largest group of people still joined by open roads.
 
 ## Do this with your own roads
 
-The playground covers one area. The library works on any road map:
+The library works on any road map, floods included:
 
 ```sh
 pip install "gravel-fragility[datasets]"
@@ -57,21 +57,25 @@ The page shows a version of this for whatever you choose there, floods included.
 ## How it works
 
 - The road search is Gravel's own C++ code, compiled to a 26 KB WebAssembly file by [`engine/build.sh`](engine/build.sh).
-- The map covers 2.5 million road pieces in a 3.9 MB file. The scripts in [`prepare/`](prepare) join pieces into longer stretches without changing any travel time or closure.
-- `npm test` compares the page's answers with Gravel's own, worked out on the full map: thousands of travel times, who is cut off, which place is nearest, and who can leave each county.
+- The national road map is cut into 14,296 squares about 15 miles wide. The page loads the ones near your pin or county, usually about 5 MB, and joins them.
+- The scripts in [`prepare/`](prepare) join small pieces of road into longer stretches without changing any travel time or closure.
+- `npm test` compares the page's answers with Gravel's own on the same roads: thousands of travel times, who is cut off, and which place is nearest.
 
 ## Run it
 
 You need Python 3, and Node 22 or later for the tests. There is nothing to install.
 
 ```sh
-npm start    # then open http://localhost:8765
+npm run data   # the national road map, about 450 MB, once
+npm start      # then open http://localhost:8765
 npm test
 ```
 
+The flood and the tests work without `npm run data`.
+
 ## Link to a view
 
-The address keeps your choices, such as `#cause=flood&level=50&bridges=open&ask=everyone&service=school`. It never includes a place you picked or a road you closed.
+The address keeps your choices, such as `#tab=county&need=school&share=5&seed=1&county=37099`. It never includes a pin, a destination or a road you closed.
 
 ## License
 
