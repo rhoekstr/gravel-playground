@@ -469,7 +469,8 @@ const towns = async (words) => {
   const spot = words.match(/^(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)$/);  // latitude, longitude
   return spot ? [{ name: words, lat: Number(spot[1]), lon: Number(spot[2]) }] : ask("find", { words });
 };
-const typed = (pin) => (pin?.key === undefined ? pin?.name ?? "" : "");  // a dropped pin has no name to show
+/** What the box says: the name someone picked, or where they put the pin. */
+const typed = (pin) => (!pin ? "" : pin.key ? `${pin.lat.toFixed(5)}, ${pin.lon.toFixed(5)}` : pin.name);
 search("place", towns, (t) => set({ place: { ...t } }, { frame: true }), () => typed(state.place));
 search("target", towns, (t) => set({ target: { ...t } }, { frame: true }), () => typed(state.target));
 search("county", async (words) => {
@@ -548,7 +549,7 @@ function tap(px, py) {
 function drop(key, lon, lat) {
   const pin = snap({ lon, lat, key, name: key === "place" ? "your pin" : "pin B" });
   if (pin.far > 500) toast(`The nearest mapped road is ${(pin.far / 1609.34).toFixed(1)} miles from there.`);
-  $(key).value = "";
+  $(key).value = typed(pin);
   set({ [key]: pin });
 }
 
