@@ -43,7 +43,7 @@ from gravel import services
 from gravel.datasets import osm
 from gravel.services import us
 
-area = (-83.30, 35.30, -83.10, 35.45)   # west, south, east, north
+area = (-82.65, 35.50, -82.45, 35.65)   # west, south, east, north
 roads = osm.load("my_area.osm.pbf")
 places = us.facilities(area, services="hospital")
 people = us.population(area)
@@ -75,7 +75,7 @@ The flood and the tests work without `npm run data`.
 
 ## Link to a view
 
-The address keeps your choices, such as `#tab=county&need=school&share=5&seed=1&county=37099`. It never includes a pin, a destination or a road you closed.
+The address keeps your choices, such as `#tab=county&need=school&share=5&seed=1&county=37021`. It never includes a pin, a destination or a road you closed.
 
 ## License
 

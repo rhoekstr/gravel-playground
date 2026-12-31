@@ -40,7 +40,7 @@ function helper() {
 const ask = helper();
 let askFlood;
 
-const state = { tab: "place", need: "emergency", share: 2, seed: 1, hand: [], place: null, target: null, county: "37099",
+const state = { tab: "place", need: "emergency", share: 2, seed: 1, hand: [], place: null, target: null, county: "37021",
   level: 100, bridges: false, lost: "emergency" };
 const map = new RoadMap($("roads"), $("marks"));
 let counties = [], nation = null, flood = null, ready = false;
@@ -598,7 +598,7 @@ $("whole").onclick = () => { if (map.map) { if (state.tab === "flood") map.whole
 try {
   try { ({ counties } = await ask("start")); } catch (error) { console.error(error); }
   readAddress();
-  state.place = { name: "Sylva, NC", lat: 35.3738, lon: -83.2204 }; $("place").value = state.place.name;
+  state.place = { name: "Asheville, NC", lat: 35.5946, lon: -82.5540 }; $("place").value = state.place.name;
   const named = () => { const c = countyOf(state.county); $("county").value = c ? `${c[1]}, ${c[2]}` : ""; };
   named(); ready = true;
   addEventListener("hashchange", () => { readAddress(); named(); update({ frame: true }); });
