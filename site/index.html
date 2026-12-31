@@ -58,14 +58,14 @@
         <label class="slide"><span>How bad is it? <output id="level-text"></output></span>
           <input type="range" id="level" aria-label="How bad is it?" min="0" max="100" step="5" value="100"></label>
         <label class="check"><input type="checkbox" id="bridges"> Bridges flood too</label>
-        <p class="hint">At 100%, every mapped flood zone floods at once, and most roads inside one close. That is a worst case, not a forecast.</p>
+        <p class="hint">100% is the worst case: every mapped flood zone floods at once, and most roads inside one close.</p>
       </div>
       <div data-cause="random" hidden>
         <label class="slide"><span>Roads that fail <output id="share-text"></output></span>
           <input type="range" id="share" aria-label="Roads that fail" min="0" max="10" step="0.5" value="2"></label>
         <div class="row"><button type="button" id="again">Draw again</button>
           <button type="button" id="many">Average 50 draws</button></div>
-        <p class="hint">One random example, not a forecast. Every stretch of road between two junctions, driveways included, has the same chance of failing. Real floods close roads that are near each other.</p>
+        <p class="hint">One random example. Every stretch of road between two junctions has the same chance of failing.</p>
       </div>
       <div class="hand">
         <button type="button" id="hand" aria-pressed="false">Close roads yourself</button>
@@ -96,12 +96,12 @@
       </div>
       <div data-ask="place" hidden>
         <label class="pick">Place <select id="place" class="towns"></select></label>
-        <p class="hint">Or tap the map. With a keyboard, use the list. The place you pick stays in your browser.</p>
+        <p class="hint">Choose from the list or tap the map. Your choice stays in your browser.</p>
       </div>
       <div data-ask="trip" hidden>
         <label class="pick">From <select id="from" class="towns"></select></label>
         <label class="pick">To <select id="to" class="towns"></select></label>
-        <p class="hint">Or tap the map: each tap moves the nearer pin. With a keyboard, use the lists. The places you pick stay in your browser.</p>
+        <p class="hint">Choose from the lists, or tap the map to move the nearer pin. Your choices stay in your browser.</p>
       </div>
       <div data-ask="county" hidden>
         <label class="pick">County <select id="county"></select></label>
@@ -127,21 +127,20 @@
   <section id="numbers"><h2>The numbers</h2><div class="scroll"><table id="table"></table></div></section>
 
   <section class="limits">
-    <h2>Read this before you rely on it</h2>
-    <p><strong>This isn't a forecast, and it isn't for use in an emergency.</strong> In one, follow local officials and never drive through water.</p>
+    <h2>Where the numbers come from</h2>
+    <p>This is a simulation for exploring what could happen. In an emergency, follow local officials.</p>
     <ul>
-      <li><strong>The closures are assumptions.</strong> The full flood closes 90% of roads in most 100-year flood zones, 85% in a few of them, and 25% in 500-year zones, all at once. Those chances are illustrations, not FEMA figures.</li>
-      <li><strong>Times are not directions.</strong> They come from typical speeds for each kind of road, without traffic.</li>
-      <li><strong>One place is not one house.</strong> The circles are Census points that stand for about 1,200 people each. A place you tap is only as good as the map around it.</li>
-      <li><strong>The lists have gaps.</strong> Hospitals, fire stations and schools come from the U.S. Geological Survey, and some records are out of date. The emergency rooms are the hospitals that Medicare's records say have an emergency department. Listed is not the same as open.</li>
-      <li><strong>Which road matters most depends on what you care about.</strong> This page shows one way to look at it.</li>
+      <li><strong>Closures:</strong> the full flood closes 90% of roads in most 100-year flood zones, 85% in a few, and 25% in 500-year zones. We chose those chances.</li>
+      <li><strong>Drive times:</strong> average speed for each type of road.</li>
+      <li><strong>People:</strong> 2020 Census counts, grouped at points of about 1,200 people each.</li>
+      <li><strong>Places:</strong> hospitals, fire stations and schools listed by the U.S. Geological Survey. Emergency rooms are the hospitals with an emergency department in Medicare's records.</li>
     </ul>
   </section>
 
   <section class="code">
     <h2>Do it with your own place</h2>
     <p>This page runs the same road search as <a href="https://awrylabs.com/gravel.html">Gravel</a>, a free Python library that works on any road map.</p>
-    <pre><code>pip install "gravel-fragility[interop]"</code></pre>
+    <pre><code>pip install "gravel-fragility[datasets]"</code></pre>
     <pre><code id="python"></code></pre>
     <p><a href="https://rhoekstr.github.io/gravel/ACCESS_GUIDE.html">Read the guide</a> or <a href="https://github.com/rhoekstr/gravel/blob/main/examples/python/12_hospital_access_flood.py">see the example behind this map</a>.</p>
   </section>

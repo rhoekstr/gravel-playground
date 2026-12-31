@@ -180,7 +180,7 @@ function trip({ before, now }, when, m) {
 function county(r, when, m, q) {
   const name = `${area.counties[q.county - 1].name} County`;
   m.people = r.places.map((p) => ({ lat: area.people[p.i][0], lon: area.people[p.i][1], count: area.people[p.i][2], cut: p.cut })).sort((a, b) => a.cut - b.cut);
-  if (normalDay()) say(`${name} has ${number(r.roads)} roads across its line.`, "That leaves out driveways and other service roads. Now close some roads.");
+  if (normalDay()) say(`${name} has ${number(r.roads)} roads across its line.`, "Now close some roads.");
   else say(`${when}, ${number(r.stuck)} of ${number(r.people)} people in ${name} can't leave it by road. That's ${percent(r.stuck, r.people)}.`,
     `${number(r.open)} of the ${number(r.roads)} roads across the county line are open where they cross it.`);
   table(`Getting out of ${name}. Leaves out driveways and other service roads.`, ["", "Normal day", "Now"], [["Roads open where they cross the county line", number(r.roads), number(r.open)], ["People who can't leave by road", "0", `${number(r.stuck)} (${percent(r.stuck, r.people)})`]]);
@@ -234,10 +234,10 @@ $("many").onclick = async () => {
   const when = `Over ${draws} random draws with ${state.share}% of roads failing`;
   if (base) {
     const mean = shares.reduce((a, b) => a + b, 0) / draws, sorted = [...shares].sort((a, b) => a - b);
-    say(`${when}, ${percent(mean, base)} of people are cut off on average.`, `The middle 80% of draws run from ${percent(sorted[5], base)} to ${percent(sorted[44], base)}. The map still shows a single draw.`);
+    say(`${when}, ${percent(mean, base)} of people are cut off on average.`, `The middle 80% of draws run from ${percent(sorted[5], base)} to ${percent(sorted[44], base)}. The map shows one draw.`);
   } else {
     const got = shares.filter((v) => v !== null).sort((a, b) => a - b), cut = draws - got.length;
-    say(`${when}, there is no route in ${cut} of ${draws}.`, got.length ? `When there is one, the typical time is ${minutes(got[got.length >> 1])}. The map still shows a single draw.` : "");
+    say(`${when}, there is no route in ${cut} of ${draws}.`, got.length ? `When there is one, the typical time is ${minutes(got[got.length >> 1])}. The map shows one draw.` : "");
   }
 };
 

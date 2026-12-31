@@ -19,16 +19,21 @@ Choose what closes: a flood, a random share of the roads, or roads you tap. Then
 
 It runs in your browser. There are no accounts and no trackers, and nothing you pick leaves your device.
 
-## What it isn't
+## Where the numbers come from
 
-It isn't a forecast, and it isn't for use in an emergency. The full flood puts every mapped flood zone under water at once. It closes 90% of roads in most 100-year zones, 85% in a few, and 25% in 500-year zones. Those chances are assumptions, not FEMA figures. Drive times leave out traffic. The lists of hospitals, fire stations and schools have gaps.
+It's a simulation for exploring what could happen. In an emergency, follow local officials.
+
+- **Closures:** the full flood puts every mapped flood zone under water at once. It closes 90% of roads in most 100-year zones, 85% in a few, and 25% in 500-year zones. We chose those chances.
+- **Drive times:** average speed for each type of road.
+- **People:** 2020 Census counts, grouped at points of about 1,200 people each.
+- **Places:** hospitals, fire stations and schools listed by the U.S. Geological Survey, with Medicare's records showing which hospitals have an emergency department.
 
 ## Do this with your own roads
 
 The playground covers one area. The library works on any road map:
 
 ```sh
-pip install "gravel-fragility[interop]"
+pip install "gravel-fragility[datasets]"
 ```
 
 (`gravel` on PyPI is a different package.) Cut a small area out of a [Geofabrik download](https://download.geofabrik.de/), then:
