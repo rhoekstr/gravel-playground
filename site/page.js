@@ -40,7 +40,7 @@ function helper() {
 const ask = helper();
 let askFlood;
 
-const state = { tab: "place", need: "emergency", share: 2, seed: 1, hand: [], place: null, target: null, county: "37099",
+const state = { tab: "place", need: "emergency", share: 2, seed: 1, hand: [], place: null, target: null, county: "37021",
   level: 100, bridges: false, lost: "emergency" };
 const map = new RoadMap($("roads"), $("marks"));
 let counties = [], nation = null, flood = null, ready = false;
@@ -469,7 +469,8 @@ const towns = async (words) => {
   const spot = words.match(/^(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)$/);  // latitude, longitude
   return spot ? [{ name: words, lat: Number(spot[1]), lon: Number(spot[2]) }] : ask("find", { words });
 };
-const typed = (pin) => (pin?.key === undefined ? pin?.name ?? "" : "");  // a dropped pin has no name to show
+/** What the box says: the name someone picked, or where they put the pin. */
+const typed = (pin) => (!pin ? "" : pin.key ? `${pin.lat.toFixed(5)}, ${pin.lon.toFixed(5)}` : pin.name);
 search("place", towns, (t) => set({ place: { ...t } }, { frame: true }), () => typed(state.place));
 search("target", towns, (t) => set({ target: { ...t } }, { frame: true }), () => typed(state.target));
 search("county", async (words) => {
@@ -548,7 +549,7 @@ function tap(px, py) {
 function drop(key, lon, lat) {
   const pin = snap({ lon, lat, key, name: key === "place" ? "your pin" : "pin B" });
   if (pin.far > 500) toast(`The nearest mapped road is ${(pin.far / 1609.34).toFixed(1)} miles from there.`);
-  $(key).value = "";
+  $(key).value = typed(pin);
   set({ [key]: pin });
 }
 
@@ -598,7 +599,7 @@ $("whole").onclick = () => { if (map.map) { if (state.tab === "flood") map.whole
 try {
   try { ({ counties } = await ask("start")); } catch (error) { console.error(error); }
   readAddress();
-  state.place = { name: "Sylva, NC", lat: 35.3738, lon: -83.2204 }; $("place").value = state.place.name;
+  state.place = { name: "Asheville, NC", lat: 35.5946, lon: -82.5540 }; $("place").value = state.place.name;
   const named = () => { const c = countyOf(state.county); $("county").value = c ? `${c[1]}, ${c[2]}` : ""; };
   named(); ready = true;
   addEventListener("hashchange", () => { readAddress(); named(); update({ frame: true }); });
