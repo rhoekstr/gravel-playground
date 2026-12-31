@@ -1,4 +1,5 @@
 // The controls, the answer in words, and the table.
+import { iconSvg } from "./icons.js";
 import { RoadMap } from "./map.js";
 
 const $ = (id) => document.getElementById(id);
@@ -195,7 +196,7 @@ const pins = () => [...(state.tab === "place" && state.place ? [{ ...state.place
 function show(result, q) {
   map.closed = result.closed;
   const m = (map.marks = { pins: pins(), county: q.county ?? "" }), when = cause();
-  if (PIN[q.need]) m.services = nation.places[q.need].map(([, lat, lon]) => [lon, lat]);
+  if (PIN[q.need]) m.service = q.need, m.services = nation.places[q.need].map(([, lat, lon]) => [lon, lat]);
   if (q.county) group(result.group, when, m);
   else if (q.need === "community") neighbors(result, when);
   else if (q.need === "destination") trip(result, when, m);
@@ -262,18 +263,17 @@ function legend() {
   const mark = { water: '<rect width="22" height="14" rx="3" fill="#2a83c9"/>', shut: '<path d="M1 7h20" stroke="#ff7a1a" stroke-width="4"/>',
     ok: '<circle cx="11" cy="7" r="5.500" fill="#6ee7a855" stroke="#a9f5cd" stroke-width="1.600"/>',
     cut: '<circle cx="11" cy="7" r="6.500" fill="#ffc83d"/><path d="m8 4 6 6m0-6-6 6" stroke="#1b1200" stroke-width="1.800"/>',
-    place: '<rect x="4" width="14" height="14" fill="#fff"/><path d="M7 7h8M11 3v8" stroke="#00694b" stroke-width="2.600"/>',
     now: '<path d="M1 7h20" stroke="#6ee7a8" stroke-width="5"/>', before: '<path d="M2 7h20" stroke="#fff" stroke-width="5" stroke-dasharray="2 5" stroke-linecap="round"/>' };
   const { marks: m } = map, items = [], wet = state.tab === "flood";
   if (wet) items.push(["water", "Mapped flood zone"]);
   if (wet || !normalDay()) items.push(["shut", "Closed road"]);
   if (m.people) items.push(["ok", "Can still get there"], ["cut", "Cut off (larger means more people)"]);
-  if (m.services) items.push(["place", PIN[wet ? state.lost : state.need]]);
+  if (m.services) items.push(["place", PIN[m.service]]);
   if (m.now) items.push(["now", "Route now"]);
   if (m.before) items.push(["before", "Route on a normal day"]);
   $("legend").replaceChildren(...items.map(([key, text]) => {
     const li = document.createElement("li"), icon = document.createElement("template");
-    icon.innerHTML = `<svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">${mark[key]}</svg>`;
+    icon.innerHTML = key === "place" ? iconSvg(m.service) : `<svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">${mark[key]}</svg>`;
     li.append(icon.content, text); return li;
   }));
 }
@@ -326,7 +326,7 @@ function drawFlood() {
   if (steps.length) {
     const mine = steps[low][state.lost], cut = new Set(mine.who);
     m.people = dots(steps[0][state.lost].known.map((i) => ({ i, cut: cut.has(i) })), flood.people);
-    if (PIN[state.lost]) m.services = flood.places[state.lost].map(([, lat, lon]) => [lon, lat]);
+    if (PIN[state.lost]) m.service = state.lost, m.services = flood.places[state.lost].map(([, lat, lon]) => [lon, lat]);
     for (const need of NEEDS) {
       const a = steps[low][need], b = steps[high][need], n = a.cut + (b.cut - a.cut) * (on - low), button = $(`lost-${need}`);
       button.querySelector("b").textContent = percent(n, a.people);
