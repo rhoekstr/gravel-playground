@@ -47,7 +47,16 @@ const map = new RoadMap($("roads"), $("marks"));
 let counties = [], nation = null, flood = null, ready = false;
 const countyOf = (id) => counties.find((c) => c[0] === id);
 
+/** The controls are off until the first answer is up. */
+let opened = false;
+function openControls() {
+  if (opened) return;
+  opened = true;
+  for (const part of document.querySelectorAll("fieldset, .views button")) part.disabled = false;
+}
+
 function fail() {
+  openControls();
   $("answer").classList.remove("busy");
   say("The road map didn't load.", "Reload the page to try again. It needs a browser from 2023 or later.");
 }
@@ -192,7 +201,7 @@ async function answer() {
       const q = question(), result = await ask("ask", { scene: scene(), question: q, version: nation.version });
       if (again || state.tab === "flood" || result.stale) continue;  // a stale answer means a larger map is on its way
       if (!result.sure) { hold(result.closed); continue; }
-      show(result, q); settled = true;
+      show(result, q); settled = true; openControls();
       if (seek) { seek = false; if (state.tab === "place") showRoute(); }
     } while (again);
   } catch (error) { console.error(error); settled = true; fail(); }
@@ -211,7 +220,7 @@ function hold(closed) {
 
 /** The map with nothing answered yet. */
 function bare(main = "Pick a destination.", more = "Search for a town or ZIP code, or tap the map.") {
-  say(main, more); settled = true;
+  say(main, more); settled = true; openControls();
   if (map.map) map.marks = { pins: pins(), county: state.tab === "county" ? state.county : "" };
   $("table").replaceChildren(); legend(); map.draw();
 }
@@ -355,6 +364,8 @@ async function prepare(key) {
 
 function drawFlood() {
   if (state.tab !== "flood" || !flood || map.data !== flood) return;
+  for (const button of [$("play"), ...$("bars").querySelectorAll("button")]) button.disabled = !film.steps.length;
+  if (film.steps.length) openControls();
   const { steps, at } = film, now = Math.min(at * STEPS, Math.max(0, steps.length - 1)), low = Math.floor(now), on = film.playing ? now : low, high = Math.min(low + 1, steps.length - 1);
   // The same rule the worker uses: a road closes when the flood passes its luck.
   const { luck, road, chance } = flood.map, odds = chance[state.bridges ? 1 : 0], level = (state.level / 100) * at;
@@ -596,7 +607,7 @@ let moved = 0, spread = 0;
 const inside = (e) => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const pinAt = (px, py) => (map.marks.pins ?? []).findLast((p) => { const [a, b] = map.px(p.lon, p.lat); return Math.abs(px - a) < 24 && py > b - 46 && py < b + 12; });
 pad.onpointerdown = (e) => {
-  if (!map.map) return;
+  if (!map.map || !opened) return;
   pad.setPointerCapture(e.pointerId); touches.set(e.pointerId, inside(e));
   if (touches.size === 1) { moved = 0; held = closing() ? null : pinAt(...inside(e)) ?? null; } else { moved = 99; held = null; }
   spread = 0;
@@ -635,6 +646,7 @@ $("whole").onclick = () => { if (map.map) { if (state.tab === "flood") map.whole
 
 /* Start */
 try {
+  readAddress(); showControls();
   try { ({ counties } = await ask("start")); } catch (error) { console.error(error); }
   readAddress();
   state.place = { name: "Asheville, NC", lat: 35.5946, lon: -82.5540 }; $("place").value = state.place.name;

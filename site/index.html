@@ -52,14 +52,14 @@
 
 <main data-tab="place">
   <div class="views" role="tablist" aria-label="What to explore">
-    <button type="button" role="tab" id="tab-place" data-tab="place" aria-controls="work">Specific place</button>
-    <button type="button" role="tab" id="tab-county" data-tab="county" aria-controls="work">County</button>
-    <button type="button" role="tab" id="tab-flood" data-tab="flood" aria-controls="work">Flood</button>
+    <button type="button" role="tab" id="tab-place" data-tab="place" aria-controls="work" disabled>Specific place</button>
+    <button type="button" role="tab" id="tab-county" data-tab="county" aria-controls="work" disabled>County</button>
+    <button type="button" role="tab" id="tab-flood" data-tab="flood" aria-controls="work" disabled>Flood</button>
   </div>
 
   <div id="work" role="tabpanel" aria-labelledby="tab-place">
   <form id="choices" autocomplete="off">
-    <fieldset data-for="place">
+    <fieldset disabled data-for="place">
       <legend>1. Where?</legend>
       <div class="search">
         <label for="place">Town or ZIP code, anywhere in the U.S.</label>
@@ -69,7 +69,7 @@
       <p class="hint" id="pin-at"></p>
     </fieldset>
 
-    <fieldset data-for="county">
+    <fieldset disabled data-for="county">
       <legend>1. Which county?</legend>
       <div class="search">
         <label for="county">County, anywhere in the U.S.</label>
@@ -78,7 +78,7 @@
       </div>
     </fieldset>
 
-    <fieldset data-for="place county">
+    <fieldset disabled data-for="place county">
       <legend>2. What do people need to reach?</legend>
       <div class="tabs two" role="radiogroup" aria-label="What do people need to reach?">
         <label><input type="radio" name="need" value="emergency" checked><span>Emergency room</span></label>
@@ -96,10 +96,10 @@
       </div>
     </fieldset>
 
-    <fieldset data-for="place county">
+    <fieldset disabled data-for="place county">
       <legend>3. What closes?</legend>
-      <label class="slide"><span>Random roads <output id="share-text"></output></span>
-        <input type="range" id="share" aria-label="Random roads" min="0" max="20" step="1"></label>
+      <label class="slide"><span>Random roads <output id="share-text">2%</output></span>
+        <input type="range" id="share" aria-label="Random roads" min="0" max="20" step="1" value="2"></label>
       <div class="row"><button type="button" id="again">Draw again</button>
         <button type="button" id="many">Average 50 draws</button></div>
       <div class="hand">
@@ -113,13 +113,13 @@
       </div>
     </fieldset>
 
-    <fieldset data-for="flood">
+    <fieldset disabled data-for="flood">
       <legend>How bad is the flood?</legend>
       <label class="slide"><span>Severity <output id="level-text"></output></span>
         <input type="range" id="level" aria-label="Severity" min="10" max="100" step="10"></label>
       <p class="hint">100% is the worst case: every mapped flood zone floods at once, and most roads inside one close.</p>
       <label class="check"><input type="checkbox" id="bridges"> Bridges flood too</label>
-      <button type="button" id="play" class="go">Start the flood</button>
+      <button type="button" id="play" class="go" disabled>Start the flood</button>
       <p class="hint">Flood maps are large, so this one covers western North Carolina. <a href="#code">With the code</a> you can use any area.</p>
     </fieldset>
   </form>
