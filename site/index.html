@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Gravel playground: who gets cut off when roads close?</title>
+<meta name="description" content="Flood the roads of western North Carolina, or close them yourself, and see who can still reach a hospital, a fire station or a school. Free, and it all runs in your browser.">
+<link rel="canonical" href="https://gravel.awrylabs.com/">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<meta name="theme-color" content="#071a2c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gravel playground">
+<meta property="og:url" content="https://gravel.awrylabs.com/">
+<meta property="og:title" content="Who gets cut off when roads close?">
+<meta property="og:description" content="Flood the roads of western North Carolina, or close them yourself, and see who can still reach a hospital, a fire station or a school.">
+<meta property="og:image" content="https://gravel.awrylabs.com/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A map of western North Carolina with closed roads in orange and the places cut off from a hospital marked with yellow crosses.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Gravel playground",
+  "url": "https://gravel.awrylabs.com/",
+  "description": "Close roads in western North Carolina and see who can still reach a hospital, a fire station or a school.",
+  "applicationCategory": "EducationalApplication",
+  "operatingSystem": "Any (web browser)",
+  "isAccessibleForFree": true,
+  "author": { "@type": "Person", "name": "Robert Hoekstra", "url": "https://awrylabs.com/me/" }
+}
+</script>
+<link rel="stylesheet" href="page.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<a class="skip" href="#answer">Skip to the answer</a>
+<header>
+  <a class="home" href="https://awrylabs.com/"><em>awry</em><strong>Labs</strong></a>
+  <div>
+    <h1>Gravel playground</h1>
+    <p>Close roads in western North Carolina and see who gets cut off.</p>
+  </div>
+</header>
+
+<main>
+  <form id="choices" autocomplete="off">
+    <fieldset>
+      <legend>1. What closes?</legend>
+      <div class="tabs" role="radiogroup" aria-label="What closes?">
+        <label><input type="radio" name="cause" value="flood" checked><span>A flood</span></label>
+        <label><input type="radio" name="cause" value="random"><span>Random roads</span></label>
+        <label><input type="radio" name="cause" value="nothing"><span>Nothing</span></label>
+      </div>
+      <div data-cause="flood">
+        <label class="slide"><span>How bad is it? <output id="level-text"></output></span>
+          <input type="range" id="level" min="0" max="100" step="5" value="100"></label>
+        <label class="check"><input type="checkbox" id="bridges"> Bridges flood too</label>
+        <p class="hint">At 100%, every mapped flood zone floods at once, and most roads inside one close. That is a worst case, not a forecast.</p>
+      </div>
+      <div data-cause="random" hidden>
+        <label class="slide"><span>Roads that fail <output id="share-text"></output></span>
+          <input type="range" id="share" min="0" max="10" step="0.5" value="2"></label>
+        <div class="row"><button type="button" id="again">Draw again</button>
+          <button type="button" id="many">Average 50 draws</button></div>
+        <p class="hint">Every stretch of road between two junctions, driveways included, has the same chance of failing.</p>
+      </div>
+      <div class="hand">
+        <button type="button" id="hand" aria-pressed="false">Close roads yourself</button>
+        <button type="button" id="undo" hidden>Reopen them</button>
+        <div id="by-name" hidden>
+          <label>Or by name, on the part of the map you can see
+            <input id="road-name" list="road-names" placeholder="Start typing a road"></label>
+          <datalist id="road-names"></datalist>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>2. What do you want to know?</legend>
+      <div class="tabs four" role="radiogroup" aria-label="What do you want to know?">
+        <label><input type="radio" name="ask" value="everyone" checked><span>Everyone here</span></label>
+        <label><input type="radio" name="ask" value="place"><span>One place</span></label>
+        <label><input type="radio" name="ask" value="trip"><span>A trip</span></label>
+        <label><input type="radio" name="ask" value="county"><span>A county</span></label>
+      </div>
+      <div data-ask="everyone place">
+        <label class="pick">Which service?
+          <select id="service">
+            <option value="hospital">Hospital emergency room</option>
+            <option value="fire_station">Fire station</option>
+            <option value="school">School</option>
+          </select></label>
+      </div>
+      <div data-ask="place" hidden>
+        <label class="pick">Place <select id="place" class="towns"></select></label>
+        <p class="hint">Or tap the map. The place you pick stays in your browser.</p>
+      </div>
+      <div data-ask="trip" hidden>
+        <label class="pick">From <select id="from" class="towns"></select></label>
+        <label class="pick">To <select id="to" class="towns"></select></label>
+        <p class="hint">Or tap the map: each tap moves the nearer pin. The places you pick stay in your browser.</p>
+      </div>
+      <div data-ask="county" hidden>
+        <label class="pick">County <select id="county"></select></label>
+      </div>
+    </fieldset>
+  </form>
+
+  <section id="answer" tabindex="-1" aria-live="polite" aria-atomic="true">
+    <p id="says">Loading the road map&hellip;</p>
+    <p id="also"></p>
+  </section>
+
+  <section id="map" aria-label="Map">
+    <canvas id="roads"></canvas>
+    <canvas id="marks" tabindex="0" role="img" aria-label="Map of the roads. Arrow keys move it, plus and minus zoom. Every answer is also given in words."></canvas>
+    <div class="zoom"><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="out" aria-label="Zoom out">&minus;</button><button type="button" id="whole" aria-label="Show the whole area">&#8962;</button></div>
+    <p id="toast" role="status"></p>
+    <p class="credit">Roads &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</p>
+  </section>
+
+  <ul id="legend" aria-label="What the map shows"></ul>
+
+  <section id="numbers"><h2>The numbers</h2><div class="scroll"><table id="table"></table></div></section>
+
+  <section class="limits">
+    <h2>Read this before you rely on it</h2>
+    <p><strong>This isn't a forecast, and it isn't for use in an emergency.</strong> In one, follow local officials and never drive through water.</p>
+    <ul>
+      <li><strong>The closures are assumptions.</strong> The full flood closes 90% of roads in most 100-year flood zones, 85% in a few of them, and 25% in 500-year zones, all at once. Those chances are illustrations, not FEMA figures.</li>
+      <li><strong>Times are not directions.</strong> They come from typical speeds for each kind of road, without traffic.</li>
+      <li><strong>One place is not one house.</strong> The circles are Census points that stand for about 1,200 people each. A place you tap is only as good as the map around it.</li>
+      <li><strong>The lists have gaps.</strong> Hospitals, fire stations and schools come from the U.S. Geological Survey, and some records are out of date. The emergency rooms are the hospitals that Medicare's records say have an emergency department. Listed is not the same as open.</li>
+      <li><strong>Which road matters most depends on what you care about.</strong> This page shows one way to look at it.</li>
+    </ul>
+  </section>
+
+  <section class="code">
+    <h2>Do it with your own place</h2>
+    <p>This page runs the same road search as <a href="https://awrylabs.com/gravel.html">Gravel</a>, a free Python library that works on any road map.</p>
+    <pre><code>pip install "gravel-fragility[interop]"</code></pre>
+    <pre><code id="python"></code></pre>
+    <p><a href="https://rhoekstr.github.io/gravel/ACCESS_GUIDE.html">Read the guide</a> or <a href="https://github.com/rhoekstr/gravel/blob/main/examples/python/12_hospital_access_flood.py">see the example behind this map</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <p>No accounts, no trackers, and nothing you pick leaves your browser. <a href="https://awrylabs.com/gravel/privacy/">Privacy</a></p>
+  <p>Roads &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, under the Open Database License. Flood zones from FEMA, places from the U.S. Geological Survey and Medicare, people from the 2020 Census.</p>
+  <p>Gravel <span id="version">5.3.1</span> &middot; <a href="https://github.com/rhoekstr/gravel-playground">Code for this page</a> (MIT) &middot; <a href="https://github.com/rhoekstr/gravel-playground/blob/main/NOTICES.md">Other licenses</a> &middot; <a href="https://awrylabs.com/">awryLabs</a></p>
+</footer>
+<noscript><p class="noscript">The map needs JavaScript. Across 200 simulated worst-case floods of western North Carolina, an average of 48% of 235,883 people can't reach a hospital emergency room by road, though 95% are within 30 minutes of one on a normal day.</p></noscript>
+</body>
+</html>
