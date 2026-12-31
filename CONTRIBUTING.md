@@ -39,6 +39,12 @@ Three rules keep the page honest:
 - **Every answer is in words and in the table,** not only on the map, and color is never the only sign of anything.
 - **Raising the flood only closes more roads.** Each road keeps one random number for the whole flood.
 
+## Being a good guest to the data sources
+
+- **OpenStreetMap:** keep "© OpenStreetMap contributors" visible on the map, linked to their copyright page. The road file is built from their data, so it stays under the Open Database License, and so does any version you share.
+- **FEMA, the U.S. Geological Survey and the Census Bureau:** the page never contacts them. The prepared files are in the repository, so use those unless you are rebuilding the data, and download each source once.
+- **Anything new** needs its source and license in [NOTICES.md](NOTICES.md).
+
 ## Rebuilding the search
 
 Install [Emscripten](https://emscripten.org/docs/getting_started/downloads.html), check out Gravel at the version in the page's footer, then:
@@ -46,6 +52,8 @@ Install [Emscripten](https://emscripten.org/docs/getting_started/downloads.html)
 ```sh
 engine/build.sh /path/to/gravel
 ```
+
+Changes to the search itself belong in Gravel, which has [its own guide](https://github.com/rhoekstr/gravel/blob/main/CONTRIBUTING.md).
 
 ## Rebuilding the data
 

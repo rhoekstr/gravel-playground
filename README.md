@@ -6,6 +6,8 @@ Close roads in western North Carolina and see who gets cut off from a hospital, 
 
 By [awryLabs](https://awrylabs.com/). It shows off [Gravel](https://github.com/rhoekstr/gravel), a free Python and C++ library that works on any road map.
 
+[![The playground: a map with closed roads in orange, and the answer that 47% of people can't reach a hospital emergency room in one simulated flood](site/share.jpg)](https://gravel.awrylabs.com)
+
 ## What you can do
 
 Choose what closes: a flood, a random share of the roads, or roads you tap. Then ask one of four questions about the same closures.
@@ -20,6 +22,32 @@ It runs in your browser. There are no accounts and no trackers, and nothing you 
 ## What it isn't
 
 It isn't a forecast, and it isn't for use in an emergency. The full flood puts every mapped flood zone under water at once. It closes 90% of roads in most 100-year zones, 85% in a few, and 25% in 500-year zones. Those chances are assumptions, not FEMA figures. Drive times leave out traffic. The lists of hospitals, fire stations and schools have gaps.
+
+## Do this with your own roads
+
+The playground covers one area. The library works on any road map:
+
+```sh
+pip install "gravel-fragility[interop]"
+```
+
+(`gravel` on PyPI is a different package.) Cut a small area out of a [Geofabrik download](https://download.geofabrik.de/), then:
+
+```python
+from gravel import services
+from gravel.datasets import osm
+from gravel.services import us
+
+area = (-83.30, 35.30, -83.10, 35.45)   # west, south, east, north
+roads = osm.load("my_area.osm.pbf")
+places = us.facilities(area, services="hospital")
+people = us.population(area)
+chance = [0.02] * roads.edge_count      # every road at the same risk
+result = services.access(roads, places, people, edge_probabilities=chance, runs=100)
+print(result.summary())
+```
+
+The page shows a version of this for whatever you choose there, floods included. [Gravel's guide](https://rhoekstr.github.io/gravel/ACCESS_GUIDE.html) explains the rest.
 
 ## How it works
 

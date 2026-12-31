@@ -138,6 +138,7 @@ function everyone(r, when, m) {
   if (normalDay()) say(`On a normal day, ${percent(r.within[30][0], r.people)} of ${people} people are within 30 minutes of ${what}.`, "Now close some roads.");
   else say(`${when}, ${r.cut ? `${reach(r.service, `${number(r.cut)} of ${people} people`, "by road")}. That's ${percent(r.cut, r.people)}.` : `${reach(r.service, `all ${people} people`, "by road", true)}.`}`,
     `On a normal day ${r.service === "fire_station" ? "one can reach them all" : "all of them can"}, and ${percent(r.within[30][0], r.people)} are within 30 minutes${r.service === "fire_station" ? " of a station" : ""}.`
+    + (state.cause === "random" && state.share ? " This is one random draw." : "")
     + (full ? ` This is one simulated flood. Across ${info.runs} of them, the average is ${Math.round(100 * info.average[state.bridges ? 1 : 0])}%.` : ""));
   const all = area.people.reduce((n, p) => n + p[2], 0);
   table(`People in the eight counties, by drive time to ${what}.` + (all > r.people ? ` Leaves out ${number(all - r.people)} people whose Census point isn't near a mapped road.` : ""),
