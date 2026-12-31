@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
-import { drawRoads, joinTiles, Model, SERVICES } from "../site/model.js";
+import { certain, chooseTiles, drawRoads, joinTiles, Model, SERVICES } from "../site/model.js";
 
 const folder = process.env.TILES ?? new URL("oahu", import.meta.url).pathname;
 const near = Number(process.env.NEAR ?? Infinity);  // minutes; for areas whose roads go on past the edge
@@ -35,3 +35,32 @@ for (const { share, seed, minutes } of scenes) {
     assert.equal(off, 0);
   });
 }
+
+// The page answers before every tile is here, but only when the rest can't change the answer.
+test("an early answer is the final answer", () => {
+  const files = new Map(tiles.map((t) => [t.key, t])), sizes = Object.fromEntries(tiles.map((t) => [t.key, t.bytes.length / 3000]));
+  const pins = model.people.filter((p, i) => p.at && i % 25 === 0), scene = { cause: "random", share: 0.05, seed: 3 };
+  const ask = (found, pin, need) => {
+    const spot = found.people.find((p) => p.lat === pin.lat && p.lon === pin.lon)?.at;
+    return spot ? model.one(spot, need) : null;
+  };
+  let early = 0, asked = 0;
+  for (const pin of pins) {
+    const { keys, stages } = chooseTiles(sizes, { pins: [pin] }), answers = {};
+    for (const { count, edge } of [...stages].reverse()) {  // the whole map first
+      const found = joinTiles(keys.slice(0, count).map((k) => files.get(k)));
+      model.use(found).close(scene);
+      for (const need of SERVICES) {
+        const got = ask(found, pin, need);
+        if (count === keys.length) { answers[need] = got && [got.seconds, model.places[need][got.place].name]; continue; }
+        asked++;
+        if (!certain(got, { need, where: pin, far: 2000 }, { edge, beyond: found.beyond })) continue;
+        early++;
+        assert.ok(Math.abs(got.seconds - answers[need][0]) < 0.01, `${need} from ${pin.lat}, ${pin.lon}`);
+        assert.equal(model.places[need][got.place].name, answers[need][1]);
+      }
+    }
+  }
+  console.log(`# ${early} of ${asked} questions settled early`);
+  assert.ok(early > 0);
+});

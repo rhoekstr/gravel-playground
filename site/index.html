@@ -8,6 +8,7 @@
 <meta name="description" content="Pick any place or county in the U.S., close some roads, and see who can still reach an emergency room, a fire station or a school. Or flood western North Carolina. Free, in your browser.">
 <link rel="canonical" href="https://gravel.awrylabs.com/">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#071a2c">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Gravel playground">
@@ -25,14 +26,17 @@
   "@type": "WebApplication",
   "name": "Gravel playground",
   "url": "https://gravel.awrylabs.com/",
+  "image": "https://gravel.awrylabs.com/share.jpg",
   "description": "Close roads anywhere in the U.S. and see who can still reach an emergency room, a fire station or a school.",
   "applicationCategory": "EducationalApplication",
   "operatingSystem": "Any (web browser)",
   "isAccessibleForFree": true,
-  "author": { "@type": "Person", "name": "Robert Hoekstra", "url": "https://awrylabs.com/me/" }
+  "author": { "@type": "Person", "@id": "https://awrylabs.com/#robert", "name": "Robert Hoekstra", "url": "https://awrylabs.com/me/" }
 }
 </script>
 <link rel="stylesheet" href="page.css">
+<link rel="modulepreload" href="map.js">
+<link rel="modulepreload" href="icons.js">
 <script type="module" src="page.js"></script>
 </head>
 <body>
