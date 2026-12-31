@@ -1,9 +1,8 @@
 // Keeps the road map and answers questions about it, so the page never freezes.
-import { floodMap, joinTiles, Model, SERVICES } from "./model.js";
+import { certain, chooseTiles, floodMap, joinTiles, Model, SERVICES, TILE } from "./model.js";
 
-const TILE = 0.25, MILE = 1 / 69;             // degrees
-const NEAR = 12, WIDE = 60, FULL = 5000, MOST = 20000;  // miles, miles, KB, KB
-let model, sizes, counties, names, loaded = "", normal = {};
+let model, sizes, counties, names, normal = {};
+let here = { keys: [], whole: false, edge: 0, version: 0 }, turn = 0;  // the map in use, and the newest request for one
 const kept = new Map(), lines = new Map();
 
 /** Fetch a file, trying again if the connection drops. */
@@ -26,30 +25,6 @@ async function bytes(path, unzip = true) {
   return new Uint8Array(await new Response(body).arrayBuffer());
 }
 const text = async (path) => new TextDecoder().decode(await bytes(path));
-
-/** The tiles to load: everything the question needs, then outward until there is plenty. */
-function choose({ pins = [], box }) {
-  const all = [...pins.map((p) => [p.lon, p.lat, p.lon, p.lat]), ...(box ? [box] : [])];
-  const west = Math.min(...all.map((b) => b[0])), south = Math.min(...all.map((b) => b[1]));
-  const east = Math.max(...all.map((b) => b[2])), north = Math.max(...all.map((b) => b[3]));
-  const squash = Math.cos((((south + north) / 2) * Math.PI) / 180), found = [];
-  for (const [key, size] of Object.entries(sizes)) {
-    const [x, y] = key.split("_").map((v) => v * TILE);
-    const dx = Math.max(0, west - x - TILE, x - east) * squash, dy = Math.max(0, south - y - TILE, y - north);
-    const away = Math.hypot(dx, dy) / MILE;
-    if (away <= WIDE * 1.5) found.push({ key, size, away });
-  }
-  found.sort((p, q) => p.away - q.away);
-  let sum = 0;
-  const out = found.filter(({ size, away }) => {
-    if (away > NEAR && (sum > FULL || (away > WIDE && sum > FULL / 4))) return false;
-    sum += size;
-    return true;
-  });
-  const needed = found.filter((t) => t.away <= NEAR);
-  if (needed.reduce((n, t) => n + t.size, 0) > MOST) throw new Error("too far");
-  return { keys: out.map((t) => t.key), needed: needed.map((t) => t.key) };
-}
 
 async function shapes(west, south, east, north) {
   const near = counties.filter(([, , , b]) => b[0] < east + 0.5 && b[2] > west - 0.5 && b[1] < north + 0.5 && b[3] > south - 0.5);
@@ -82,6 +57,17 @@ function single(q) {
   return q.need === "destination" ? model.trip(q.place, q.target) : model.one(q.place, q.need);
 }
 
+/** Make a map of these tiles the one that answers questions. */
+function use(keys, whole, edge) {
+  const found = joinTiles(keys.map((key) => ({ key, bytes: kept.get(key) })));
+  if (whole) for (const key of kept.keys()) { if (kept.size <= 250) break; if (!keys.includes(key)) kept.delete(key); }
+  model.use(found);
+  normal = {}; here = { keys, whole, edge, beyond: found.beyond, version: here.version + 1 };
+  const xs = keys.map((k) => k.split("_")[0] * TILE), ys = keys.map((k) => k.split("_")[1] * TILE);
+  const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs) + TILE, Math.max(...ys) + TILE];
+  return { map: forMap(found.map), ...forPeople(), towns: found.towns, box, counties: [], version: here.version };
+}
+
 const jobs = {
   async start() {
     const [wasm, index, list] = await Promise.all([bytes("gravel.wasm", false), text("data/us/tiles.gz"), text("data/us/counties.gz")]);
@@ -90,28 +76,33 @@ const jobs = {
     return { counties };
   },
 
-  /** Load the roads around some pins or a county. Says `same` when they are already here. */
-  async load(area) {
-    const { keys, needed } = choose(area), have = new Set(loaded.split(" "));
-    if (loaded && needed.length && needed.every((k) => have.has(k))) return { same: true };
+  /**
+   * Load the roads around some pins or a county, nearest first. Each larger map goes out as a
+   * `part` as soon as it is ready. Says `same` when the roads are already here.
+   */
+  async load(area, tell) {
+    const mine = ++turn, { keys, needed, stages } = chooseTiles(sizes, area), have = new Set(here.keys);
     if (!needed.length) throw new Error("no roads");
+    if (here.whole && needed.every((k) => have.has(k))) return { same: true };
     let done = 0;
-    const queue = [...keys];
-    await Promise.all(Array.from({ length: 12 }, async () => {  // a few at a time
-      for (let key; (key = queue.shift());) {
-        if (!kept.has(key)) kept.set(key, await bytes(`data/us/tile/${key}.gz`));
-        postMessage({ progress: ++done / keys.length });
-      }
-    }));
-    const tiles = keys.map((key) => ({ key, bytes: kept.get(key) }));
-    for (const key of kept.keys()) { if (kept.size <= 250) break; if (!keys.includes(key)) kept.delete(key); }
-    const found = joinTiles(tiles);
-    model.use(found);
-    normal = {}; loaded = keys.join(" ");
-    const xs = keys.map((k) => k.split("_")[0] * TILE), ys = keys.map((k) => k.split("_")[1] * TILE);
-    const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs) + TILE, Math.max(...ys) + TILE];
-    return { map: forMap(found.map), ...forPeople(), towns: found.towns, box, counties: await shapes(...box) };
+    for (const { count, edge } of stages) {
+      const whole = count === keys.length, queue = keys.slice(done, count);
+      if (!whole && keys.every((k) => kept.has(k))) continue;  // nothing to wait for
+      await Promise.all(Array.from({ length: 12 }, async () => {  // a few at a time
+        for (let key; mine === turn && (key = queue.shift());) {
+          if (!kept.has(key)) kept.set(key, await bytes(`data/us/tile/${key}.gz`));
+          tell({ progress: ++done / keys.length });
+        }
+      }));
+      if (mine !== turn) return { stale: true };
+      const part = use(keys.slice(0, count), whole, edge);
+      if (whole) return part;
+      tell({ part });
+      await new Promise((next) => setTimeout(next));  // let a question in
+    }
   },
+
+  outlines: ({ box }) => shapes(...box),
 
   /** Towns and ZIP codes that start with what someone typed. Nothing typed is sent anywhere. */
   async find({ words }) {
@@ -130,17 +121,19 @@ const jobs = {
     return [...found[0].slice(0, 5), ...found[1], ...found[2], ...found[0].slice(5)].slice(0, 8).map(({ name, lat, lon }) => ({ name, lat, lon }));
   },
 
-  ask({ scene, question: q }) {
+  /** `sure` means that loading more of the map can't change the answer. */
+  ask({ scene, question: q, version }) {
+    if (version !== here.version) return { stale: true };
     model.close(scene);
     const closed = model.closed.slice();
-    if (q.county) return { closed, group: group(q) };
+    if (q.county) return { closed, group: group(q), sure: here.whole };
     const now = single(q);
     model.close();
-    return { closed, before: single(q), now };
+    return { closed, before: single(q), now, sure: here.whole || certain(now, q, here) };
   },
 
   /** The same question over many random draws. */
-  many({ scene, question: q, draws }) {
+  many({ scene, question: q, draws }, tell) {
     const shares = [];
     let base = 0;
     for (let k = 0; k < draws; k++) {
@@ -148,7 +141,7 @@ const jobs = {
       if (q.county) { const r = group(q); base = r.people; shares.push(r.cut); }
       else if (q.need === "community") { const r = single(q); base = r.people; shares.push(r.people - r.joined); }
       else shares.push(single(q)?.seconds ?? null);
-      if (k % 5 === 4) postMessage({ progress: (k + 1) / draws });
+      if (k % 5 === 4) tell({ progress: (k + 1) / draws });
     }
     return { shares, base };
   },
@@ -166,13 +159,13 @@ const jobs = {
   },
 
   /** The flood in steps, from dry to `level`. Each step says who has lost what. */
-  flood({ level, bridges, steps }) {
+  flood({ level, bridges, steps }, tell) {
     const needs = [...SERVICES, "community"];
     for (let k = 0; k <= steps; k++) {
       model.close({ cause: "flood", bridges, level: (level * k) / steps });
       const step = {};
       for (const need of needs) { const r = group({ need }); step[need] = { people: r.people, cut: r.cut, near: r.within?.[30]?.[0], who: r.places.filter((p) => p.cut).map((p) => p.i), known: k ? undefined : r.places.map((p) => p.i) }; }
-      postMessage({ progress: k / steps, step });
+      tell({ progress: k / steps, step });
     }
   },
 };
@@ -181,7 +174,7 @@ const simple = (words) => words.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
 
 onmessage = async ({ data: { id, job, input } }) => {
   try {
-    postMessage({ id, result: await jobs[job](input ?? {}) });
+    postMessage({ id, result: await jobs[job](input ?? {}, (news) => postMessage({ id, ...news })) });
   } catch (error) {
     postMessage({ id, error: String(error?.message ?? error) });
   }

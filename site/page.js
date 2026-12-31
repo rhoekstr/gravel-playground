@@ -30,7 +30,7 @@ function helper() {
     worker.postMessage({ id: ticket, job, input });
   });
   worker.onmessage = ({ data }) => {
-    if (data.progress !== undefined) return [...waiting.values()][0]?.onProgress?.(data);
+    if (data.progress !== undefined || data.part) return waiting.get(data.id)?.onProgress?.(data);
     const { resolve, reject } = waiting.get(data.id);
     waiting.delete(data.id);
     if (data.error) reject(new Error(data.error)); else resolve(data.result);
@@ -86,7 +86,7 @@ function showControls() {
   $("going").hidden = state.need !== "destination";
   $("share").value = state.share; $("share-text").textContent = `${state.share}%`;
   $("share").setAttribute("aria-valuetext", `${state.share} percent of roads`);
-  $("again").disabled = $("many").disabled = !state.share;
+  $("again").disabled = !state.share; $("many").disabled = !state.share || !whole;
   $("level").value = state.level; $("level-text").textContent = `${state.level}%`;
   $("level").setAttribute("aria-valuetext", `${state.level} percent of the worst case`);
   $("bridges").checked = state.bridges;
@@ -106,7 +106,7 @@ const closedByHand = () => (map.map?.tiles ? new Set(roadNumbers().map((r) => ma
 
 const scene = () => ({ cause: state.share ? "random" : "nothing", share: state.share / 100, seed: state.seed, hand: roadNumbers() });
 const question = () => ({ need: state.need, county: state.tab === "county" ? state.county : null, place: state.place?.spot,
-  where: state.place && { lat: state.place.lat, lon: state.place.lon }, target: state.target?.spot });
+  where: state.place && { lat: state.place.lat, lon: state.place.lon }, target: state.target?.spot, far: state.place?.far });
 
 function cause() {
   const count = closedByHand(), mine = count === 1 ? "road you closed" : count ? `${number(count)} roads you closed` : "";
@@ -115,21 +115,40 @@ function cause() {
 }
 const normalDay = () => cause() === "On a normal day";
 
-/* Loading the roads around a place or a county */
-let loading = 0;
-async function area() {
-  const c = state.tab === "county" && countyOf(state.county), mine = ++loading;
+/* Loading the roads around a place or a county, nearest first */
+let loading = 0, wanted = "", began = 0;       // the newest request, what it was for, and when
+let here = false, whole = false, settled = false;  // some of its roads are here, all of them are, the answer is showing
+const slow = () => performance.now() - began > 400;
+function area() {
+  const c = state.tab === "county" && countyOf(state.county);
   const pins = [...(state.tab === "place" ? [state.place] : []), ...(state.need === "destination" && state.target ? [state.target] : [])];
-  const input = { pins: pins.map((p) => ({ lat: p.lat, lon: p.lon })), box: c ? c[3] : null };
+  return { pins: pins.map((p) => ({ lat: p.lat, lon: p.lon })), box: c ? c[3] : null };
+}
+async function bring(input, key) {
+  const mine = ++loading, current = () => mine === loading;
+  wanted = key; began = performance.now(); here = whole = settled = false;
+  const busy = () => current() && !settled && state.tab !== "flood";
   $("answer").classList.add("busy");
-  const wait = setTimeout(() => { if (mine === loading) say("Loading the roads…"); }, 400);
+  const wait = setTimeout(() => { if (busy()) say(LOADING); }, 400);
   try {
-    const got = await ask("load", input, ({ progress }) => { if (mine === loading) $("also").textContent = `${Math.round(100 * progress)}%`; });
-    if (!got.same) nation = got;
-    if (mine !== loading) return false;
-    if (map.data !== nation) map.use(nation);
-    for (const key of ["place", "target"]) if (state[key]) state[key] = snap(state[key]);
-    return true;
+    const got = await ask("load", input, ({ progress, part }) => {
+      if (part) { nation = part; if (current()) { here = true; answer(); } }
+      else if (busy() && slow()) say(LOADING, `${Math.round(100 * progress)}%`);
+    });
+    if (got.map) nation = got;                 // the worker answers from this map now, whoever asked for it
+    if (!current()) return;
+    here = whole = true;
+    await answer();
+    const now = nation;
+    if (!now.counties.length) { now.counties = await ask("outlines", { box: now.box }); if (map.data === now) { map.counties = now.counties; map.draw(); } }
+  } catch (error) {
+    if (!current()) return;
+    wanted = "";                               // try again at the next question
+    if (!busy()) return console.error(error);
+    if (error.message === "too far") bare("That needs too much of the road map for this page.", "Pick a destination closer by. In code you can use any distance.");
+    else if (error.message === "no roads") bare("There are no roads here.", "Pick another place.");
+    else { console.error(error); fail(); }
+    $("answer").classList.remove("busy");
   } finally { clearTimeout(wait); }
 }
 
@@ -141,40 +160,58 @@ function snap(pin) {
 }
 
 /* Answers */
-let running = false, again = false, fresh = false;
+let running = false, again = false, fresh = false, seek = false, held = null;
 async function update({ frame: refit = false } = {}) {
   showControls();
+  if (!ready) return;                          // the page asks its first question once it has started
   if (!counties.length && state.tab !== "flood") return fail();  // the flood has its own map
   writeAddress(); python();
   fresh ||= refit;
   if (state.tab === "flood") return showFlood();
+  const input = area(), key = JSON.stringify(input);
+  return key === wanted ? answer() : bring(input, key);
+}
+
+/** Answer the question as soon as the roads that are here can settle it. */
+async function answer() {
   if (running) { again = true; return; }
   running = true;
   $("answer").classList.add("busy");
   try {
     do {
       again = false;
-      if (!(await area())) continue;
+      if (!here || state.tab === "flood") break;
+      if (map.data !== nation) map.use(nation);
+      for (const key of ["place", "target"]) if (state[key]) state[key] = snap(state[key]);
       showControls();
-      const search = fresh;
-      if (fresh) { fresh = false; frame(); }
-      if (state.need === "destination" && !state.target?.spot) { bare(); continue; }
+      if (fresh) { fresh = false; seek = true; frame(); }
+      if (state.need === "destination" && !state.target) { bare(); continue; }
+      if (!whole && pins().some((p) => !p.spot)) { hold(); continue; }
+      if (state.need === "destination" && !state.target.spot) { bare(); continue; }
       if (state.tab === "place" && !state.place.spot) { bare(`There's no mapped road near ${state.place.name}.`, "Drag the pin closer to a road."); continue; }
-      const q = question(), result = await ask("ask", { scene: scene(), question: q });
-      if (!again && state.tab !== "flood") { show(result, q); if (search && state.tab === "place") showRoute(); }
-    } while (again && state.tab !== "flood");
-  } catch (error) {
-    if (error.message === "too far") bare("That needs too much of the road map for this page.", "Pick a destination closer by. In code you can use any distance.");
-    else if (error.message === "no roads") bare("There are no roads here.", "Pick another place.");
-    else { console.error(error); fail(); }
-  }
-  $("answer").classList.remove("busy");
+      const q = question(), result = await ask("ask", { scene: scene(), question: q, version: nation.version });
+      if (again || state.tab === "flood" || result.stale) continue;  // a stale answer means a larger map is on its way
+      if (!result.sure) { hold(result.closed); continue; }
+      show(result, q); settled = true;
+      if (seek) { seek = false; if (state.tab === "place") showRoute(); }
+    } while (again);
+  } catch (error) { console.error(error); settled = true; fail(); }
+  if (settled && state.tab !== "flood") $("answer").classList.remove("busy");
   running = false;
+}
+
+/** Show the roads that are here while the rest load. */
+function hold(closed) {
+  settled = false;
+  if (closed) map.closed = closed;
+  map.marks = { pins: pins(), county: state.tab === "county" ? state.county : "" };
+  if (slow() && $("says").textContent !== LOADING) say(LOADING);
+  legend(); map.draw();
 }
 
 /** The map with nothing answered yet. */
 function bare(main = "Pick a destination.", more = "Search for a town or ZIP code, or tap the map.") {
-  say(main, more);
+  say(main, more); settled = true;
   if (map.map) map.marks = { pins: pins(), county: state.tab === "county" ? state.county : "" };
   $("table").replaceChildren(); legend(); map.draw();
 }
@@ -187,11 +224,12 @@ function table(caption, head, rows) {
   const c = document.createElement("caption"); c.textContent = caption;
   $("table").replaceChildren(c, top, body);
 }
-const say = (main, more = "") => { $("says").textContent = main; $("also").textContent = more; };
-const AS = ["", "Normal day", "Now"];
+const say = (main, more = "") => { for (const [id, text] of [["says", main], ["also", more]]) if ($(id).textContent !== text) $(id).textContent = text; };
+const AS = ["", "Normal day", "Now"], LOADING = "Loading the roads…";
 
 const pins = () => [...(state.tab === "place" && state.place ? [{ ...state.place, letter: "A", key: "place" }] : []),
-  ...(state.need === "destination" && state.target && state.tab !== "flood" ? [{ ...state.target, letter: "B", key: "target" }] : [])];
+  ...(state.need === "destination" && state.target && state.tab !== "flood" ? [{ ...state.target, letter: "B", key: "target" }] : [])]
+  .map((p) => (held?.key === p.key ? held : p));  // a pin someone is dragging stays in hand
 
 function show(result, q) {
   map.closed = result.closed;
@@ -400,7 +438,7 @@ print(result.summary())`;
 
 /* Many random draws */
 $("many").onclick = async () => {
-  if (running || !nation) return;
+  if (running || !whole) return;
   if (state.need === "destination" && !state.target?.spot) return;
   running = true; $("many").disabled = true;
   const q = question(), draws = 50, when = `Over ${draws} random draws with ${state.share}% of roads failing`;
@@ -554,7 +592,7 @@ function drop(key, lon, lat) {
 }
 
 const pad = $("marks"), touches = new Map();
-let moved = 0, spread = 0, held = null;
+let moved = 0, spread = 0;
 const inside = (e) => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const pinAt = (px, py) => (map.marks.pins ?? []).findLast((p) => { const [a, b] = map.px(p.lon, p.lat); return Math.abs(px - a) < 24 && py > b - 46 && py < b + 12; });
 pad.onpointerdown = (e) => {

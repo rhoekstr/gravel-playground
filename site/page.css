@@ -71,7 +71,8 @@ input[type="range"] { width: 100%; height: 32px; margin: 0; accent-color: var(--
 #by-name label { font-size: .9rem; color: var(--mute); }
 #road-name { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 10px; border: 1px solid #ffffff55; border-radius: 9px; background: var(--back); color: var(--text); font: inherit; }
 
-#answer { background: #fbfbf8; color: #111; border-radius: 12px; padding: 14px 18px; box-shadow: inset 0 0 0 4px #fbfbf8, inset 0 0 0 6px #111; }
+#pin-at { min-height: 2lh; }                   /* room for the words that arrive once the roads load */
+#answer { min-height: 118px; background: #fbfbf8; color: #111; border-radius: 12px; padding: 14px 18px; box-shadow: inset 0 0 0 4px #fbfbf8, inset 0 0 0 6px #111; }
 #says { margin: 0; font-size: clamp(1.15rem, 2.2vw, 1.55rem); }
 #also { margin: 6px 0 0; }
 #also:empty { display: none; }
@@ -134,7 +135,7 @@ footer p { margin: 6px 0; }
   #bars i { height: 10px; }
 }
 @media (max-width: 480px) {
-  #answer { padding: 12px 14px; }
+  #answer { min-height: 140px; padding: 12px 14px; }
   #says { font-size: 1.08rem; }
   #also { font-size: .9rem; line-height: 1.4; }
   main { padding: 12px; }

@@ -121,6 +121,7 @@ export function joinTiles(tiles) {
   out.first[segments] = p0;
   out.nodes = nodes;
   const people = [], towns = [], places = Object.fromEntries(SERVICES.map((k) => [k, []]));
+  const beyond = Object.fromEntries(SERVICES.map((k) => [k, []]));  // places on roads that belong to a tile that isn't here
   for (const { key, file } of parts) {
     const [tx, ty] = key.split("_").map(Number);
     for (const line of file.text("places").split("\n")) {
@@ -133,9 +134,54 @@ export function joinTiles(tiles) {
       if (kind === "P") people.push({ ...spot, count: Number(rest[0]), county: rest[1] });
       else if (kind === "T") towns.push([rest[1], spot.lat, spot.lon, Number(rest[0])]);
       else if (at) places[KINDS[kind]].push({ ...spot, name: rest[0] });
+      else if (segment !== "") beyond[KINDS[kind]].push(spot);
     }
   }
-  return { map: out, people, places, towns: towns.sort((p, q) => q[3] - p[3]) };
+  return { map: out, people, places, beyond, towns: towns.sort((p, q) => q[3] - p[3]) };
+}
+
+export const TILE = 0.25;                      // degrees
+const MILE = 1 / 69;                           // degrees
+const FIRST = 4, NEAR = 12, WIDE = 60, FULL = 5000, MOST = 20000;  // miles, miles, miles, KB, KB
+const FASTEST = 1609.344 / (110 / 3.6);        // seconds per mile at the top speed on the map
+
+/**
+ * The tiles to load, nearest first: everything the question needs, then outward until there is plenty.
+ * `stages` says how many tiles make a map worth showing, and how many miles away the next one is.
+ */
+export function chooseTiles(sizes, { pins = [], box }) {
+  const all = [...pins.map((p) => [p.lon, p.lat, p.lon, p.lat]), ...(box ? [box] : [])];
+  const west = Math.min(...all.map((b) => b[0])), south = Math.min(...all.map((b) => b[1]));
+  const east = Math.max(...all.map((b) => b[2])), north = Math.max(...all.map((b) => b[3]));
+  const squash = Math.cos((((south + north) / 2) * Math.PI) / 180), found = [];
+  for (const [key, size] of Object.entries(sizes)) {
+    const [x, y] = key.split("_").map((v) => v * TILE);
+    const dx = Math.max(0, west - x - TILE, x - east) * squash, dy = Math.max(0, south - y - TILE, y - north);
+    const away = Math.hypot(dx, dy) / MILE;
+    if (away <= WIDE * 1.5) found.push({ key, size, away });
+  }
+  found.sort((p, q) => p.away - q.away);
+  let sum = 0;
+  const keys = found.filter(({ size, away }) => {
+    if (away > NEAR && (sum > FULL || (away > WIDE && sum > FULL / 4))) return false;
+    sum += size;
+    return true;
+  }).map((t) => t.key);
+  const needed = found.filter((t) => t.away <= NEAR);
+  if (needed.reduce((n, t) => n + t.size, 0) > MOST) throw new Error("too far");
+  const counts = [FIRST, NEAR].map((reach) => found.filter((t) => t.away <= reach).length).filter((n) => n && n < keys.length);
+  const stages = [...new Set([...counts, keys.length])].map((count) => ({ count, edge: found[count]?.away ?? WIDE * 1.5 }));
+  return { keys, needed: needed.map((t) => t.key), stages };
+}
+
+/**
+ * Whether roads that are still loading could change a drive time. They can't when just getting to
+ * the edge of the map, at top speed in a straight line, takes longer than the trip.
+ */
+export function certain(trip, { need, where, far = 0 }, { edge, beyond }) {
+  if (!trip || !("seconds" in trip)) return false;
+  const least = (away) => (0.97 * away - far / 1609.344) * FASTEST;
+  return trip.seconds < least(edge) && (beyond[need] ?? []).every((p) => trip.seconds < least(miles(p, where)));
 }
 
 /** A repeatable random number per road, for road failures that have nothing to do with a flood. */
