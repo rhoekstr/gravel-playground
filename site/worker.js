@@ -171,7 +171,7 @@ const jobs = {
     for (let k = 0; k <= steps; k++) {
       model.close({ cause: "flood", bridges, level: (level * k) / steps });
       const step = {};
-      for (const need of needs) { const r = group({ need }); step[need] = { people: r.people, cut: r.cut, who: r.places.filter((p) => p.cut).map((p) => p.i), known: k ? undefined : r.places.map((p) => p.i) }; }
+      for (const need of needs) { const r = group({ need }); step[need] = { people: r.people, cut: r.cut, near: r.within?.[30]?.[0], who: r.places.filter((p) => p.cut).map((p) => p.i), known: k ? undefined : r.places.map((p) => p.i) }; }
       postMessage({ progress: k / steps, step });
     }
   },
