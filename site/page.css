@@ -17,6 +17,7 @@ h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
 header { display: flex; align-items: center; gap: 20px; padding: 14px 20px; background: var(--green); }
 header h1 { margin: 0; font-size: 1.35rem; }
 header p { margin: 0; font-size: .95rem; }
+header .label { font-size: .85rem; font-weight: 600; }
 .home { color: #fff; text-decoration: none; font-size: 1.1rem; white-space: nowrap; }
 .home em { font-family: Georgia, "Times New Roman", serif; font-size: 1.15em; }
 
@@ -140,7 +141,10 @@ footer p { margin: 6px 0; }
   #also { font-size: .9rem; line-height: 1.4; }
   main { padding: 12px; }
   .views button { font-size: .98rem; padding: 6px; }
-  header { padding: 12px; gap: 14px; align-items: flex-start; }
+  header { display: block; padding: 10px 12px; }
+  header .home { float: right; }
+  header p { font-size: .9rem; line-height: 1.4; }
+  header h1 { font-size: 1.2rem; }
   th, td { padding-right: 12px; }
 }
 @media (prefers-reduced-motion: no-preference) { #answer { transition: opacity .15s; } }
