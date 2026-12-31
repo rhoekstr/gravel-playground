@@ -1,4 +1,6 @@
 // Draws the map and turns taps into spots on a road.
+import { drawIcon } from "./icons.js";
+
 const CELL = 0.02;
 const SHOW = [0, 380, 2600, 9000];            // zoom, in pixels per degree, at which each kind of road appears
 const WIDE = [2.2, 1.4, 1, 0.8];
@@ -230,13 +232,11 @@ export class RoadMap {
     c.setLineDash([]);
     this.line(c, m.before, "#ffffff", 7, [2, 9]);
     this.line(c, m.now, "#062338", 10); this.line(c, m.now, "#6ee7a8", 6);
-    for (const p of m.people ?? []) this.person(c, p);
-    for (const [lon, lat] of m.services ?? []) {
-      const [a, b] = this.px(lon, lat), r = (m.services.length > 60 && this.view.z < 1800) ? 3.5 : 8;
-      c.fillStyle = "#fff"; c.strokeStyle = "#04111e"; c.lineWidth = 1.5;
-      c.beginPath(); c.rect(a - r, b - r, 2 * r, 2 * r); c.fill(); c.stroke();
-      if (r > 4) { c.strokeStyle = "#00694b"; c.lineWidth = 3; c.beginPath(); c.moveTo(a - 5, b); c.lineTo(a + 5, b); c.moveTo(a, b - 5); c.lineTo(a, b + 5); c.stroke(); }
-    }
+    const people = () => { for (const p of m.people ?? []) this.person(c, p); };
+    const count = m.services?.length ?? 0, size = this.view.z > 1800 || count <= 60 ? 10 : count <= 400 ? 6 : 3.5;
+    if (size === 10) people();
+    for (const [lon, lat] of m.services ?? []) drawIcon(c, m.service, ...this.px(lon, lat), size);
+    if (size < 10) people();  // on top, so many small icons don't hide who is cut off
     this.names(c);
     for (const { lon, lat, letter } of m.pins ?? []) {
       const [a, b] = this.px(lon, lat);
